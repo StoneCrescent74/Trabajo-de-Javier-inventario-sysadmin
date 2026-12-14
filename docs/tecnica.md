@@ -137,11 +137,13 @@ En el navegador, el botón de descarga solicita el endpoint, crea temporalmente 
 
 ## Pruebas automatizadas
 
-El proyecto tiene **8 pruebas automatizadas superadas**:
+El proyecto tiene **15 pruebas implementadas**:
 
 - **Cliente: 3 pruebas con Vitest.** Comprueban que `Todos` devuelve la lista completa, `Activo` solo devuelve activos y `En mantenimiento` devuelve los equipos de ese estado. Importan la función de producción `filterAssets`.
 - **Servidor: 4 pruebas con Vitest.** Comprueban IP válida, IP inválida, campo obligatorio vacío y estado no permitido. Importan la función de producción `validateAsset`.
-- **E2E: 1 escenario con Playwright y Chromium.** Comprueba registro e inicio de sesión, creación de equipo, cambio de estado manteniendo la IP, contenido descargado del CSV, cierre de sesión y protección de rutas, separación entre dos usuarios y eliminación de un equipo. El escenario contiene varias aserciones, aunque Vitest/Playwright lo contabilizan como un test.
+- **E2E: 8 pruebas independientes con Playwright y Chromium.** Comprueban registro, inicio y cierre de sesión, protección del inventario, creación y persistencia, edición del estado manteniendo la IP, eliminación, descarga y contenido del CSV, y aislamiento entre usuarios. En el aislamiento se comprueba que el otro usuario no ve los equipos y recibe `404` al intentar modificarlos o borrarlos.
+
+Las pruebas implementadas no significan que se ejecuten todas en cada cambio. En esta revisión se ejecutaron los tres comandos indicados: **3 pruebas de cliente, 4 de servidor y 8 E2E; las 15 pasaron correctamente**.
 
 `npm run test:e2e` ejecuta primero `src/test-db-init.js` y luego Playwright. El inicializador crea `inventario_test` si todavía no existe y crea las tablas que falten. No borra los datos de esa base en ejecuciones posteriores; las cuentas y activos de prueba pueden permanecer allí. La configuración de Playwright inicia otro servidor en `127.0.0.1:3001` con esa base.
 
@@ -154,6 +156,12 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+Se puede ejecutar una sola prueba E2E pasando su nombre como filtro. Por ejemplo:
+
+```bash
+npm run test:e2e -- --grep "registra un usuario"
+```
+
 PostgreSQL debe estar iniciado y `DATABASE_URL` debe estar configurada. La prueba E2E usa `inventario_test`, no la base normal `inventario`.
 
 ## Despliegue previsto en Render
@@ -161,12 +169,21 @@ PostgreSQL debe estar iniciado y `DATABASE_URL` debe estar configurada. La prueb
 El repositorio todavía no define una configuración automática de Render ni empaqueta la aplicación en un contenedor. Un despliegue previsto sería:
 
 1. Crear una base PostgreSQL y un servicio web Node.js en Render, conectados al mismo proyecto.
-2. Configurar el comando de instalación `npm ci` y el comando de inicio `npm start`.
+2. Configurar **Build Command** como `npm ci` y **Start Command** como `npm run db:init && npm start`.
 3. Añadir al entorno del servicio la URL interna de PostgreSQL como `DATABASE_URL`, un `SESSION_SECRET` generado para producción y `NODE_ENV=production`. Usar el puerto proporcionado por la plataforma.
-4. Crear el esquema una vez con `npm run db:init`, ejecutándolo desde un entorno autorizado que pueda conectarse a esa base. El servidor no crea automáticamente las tablas al arrancar.
-5. Verificar el registro, el inicio de sesión y la exportación usando la URL HTTPS asignada por Render, y añadirla al README.
+4. Verificar el registro, el inicio de sesión y la exportación usando la URL HTTPS asignada por Render, y añadirla al README.
 
 La URL y las credenciales de producción no deben guardarse en el repositorio ni publicarse en la documentación.
+
+## Proceso de desarrollo mediante inteligencia artificial
+
+Utilizamos GitHub Copilot en Visual Studio Code para desarrollar la aplicación poco a poco. Después de cada cambio revisamos el código y comprobamos el resultado con la aplicación o las pruebas. Copilot fue una ayuda durante el trabajo; las decisiones y comprobaciones se hicieron revisando el proyecto.
+
+Durante el desarrollo encontramos estos problemas:
+
+- **`docker-compose` no conectaba con Podman.** El comando no encontraba el servicio de contenedores de Podman. Lo solucionamos activando el socket de Podman y configurando `DOCKER_HOST` para que `docker-compose` utilizara ese socket. Lo comprobamos volviendo a ejecutar Compose y verificando que PostgreSQL arrancaba y quedaba disponible en el puerto local configurado.
+- **La dirección IP aparecía con `/32` al editar un equipo.** PostgreSQL guarda los valores `INET` con su máscara, y la aplicación recibía esa representación al leer el equipo. Usamos `host(direccion_ip)` en las consultas para devolver la IP sin la máscara. Lo comprobamos editando un equipo y verificando que el campo mostraba la IP original, y que se conservaba al guardar el cambio de estado.
+- **Las pruebas podían utilizar la base principal.** Para evitar mezclar datos de prueba con los datos normales, separamos `inventario_test` de `inventario`. El inicializador de pruebas prepara la base de pruebas y Playwright configura el servidor E2E para conectarse a ella. Lo comprobamos revisando la URL de base que recibe ese servidor y ejecutando la prueba E2E contra `inventario_test`, sin cambiar la configuración de la base principal.
 
 ## Mantenimiento y mejoras posibles
 

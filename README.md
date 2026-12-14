@@ -16,7 +16,7 @@ La aplicación permite mantener en un mismo lugar datos básicos de los equipos:
 - Filtrado de la lista por estado en el navegador.
 - Aislamiento de los equipos por usuario.
 - Exportación del inventario propio a `inventario.csv`.
-- Se han superado 3 pruebas unitarias de cliente, 4 de servidor y 1 prueba E2E con Chromium.
+- Hay 15 pruebas implementadas: 3 unitarias de cliente, 4 de servidor y 8 E2E con Chromium.
 
 ## Arquitectura
 
@@ -126,12 +126,14 @@ npm run test:servidor
 npm run test:e2e
 ```
 
-Los comandos ejecutan, respectivamente, 3 pruebas de cliente, 4 de servidor y 1 E2E. Esta última levanta la aplicación en el puerto `3001`. Para abrir el informe HTML generado por Playwright:
+Los comandos ejecutan, respectivamente, 3 pruebas de cliente, 4 de servidor y 8 E2E independientes. La suite E2E levanta la aplicación en el puerto `3001` y usa `inventario_test`. En esta revisión se ejecutaron los tres comandos: **pasaron las 15 pruebas**. Para abrir el informe HTML generado por Playwright:
 
 ```bash
 npx playwright show-report
 ```
 
+También puedes ejecutar una sola E2E por su nombre, por ejemplo `npm run test:e2e -- --grep "registra un usuario"`.
+
 ## Despliegue
 
-El despliegue en Render está pendiente, así que todavía no hay una URL pública. El procedimiento previsto y las variables necesarias se describen en la [guía técnica](docs/tecnica.md#despliegue-previsto-en-render).
+El despliegue en Render está pendiente, así que todavía no hay una URL pública. El procedimiento previsto es configurar `npm ci` como Build Command y `npm run db:init && npm start` como Start Command. Los pasos y las variables necesarias se describen en la [guía técnica](docs/tecnica.md#despliegue-previsto-en-render).

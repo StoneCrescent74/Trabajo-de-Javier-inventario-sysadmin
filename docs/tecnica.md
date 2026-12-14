@@ -137,13 +137,24 @@ En el navegador, el botón de descarga solicita el endpoint, crea temporalmente 
 
 ## Pruebas automatizadas
 
-El código contiene **8 pruebas registradas**:
+El proyecto tiene **8 pruebas automatizadas superadas**:
 
 - **Cliente: 3 pruebas con Vitest.** Comprueban que `Todos` devuelve la lista completa, `Activo` solo devuelve activos y `En mantenimiento` devuelve los equipos de ese estado. Importan la función de producción `filterAssets`.
 - **Servidor: 4 pruebas con Vitest.** Comprueban IP válida, IP inválida, campo obligatorio vacío y estado no permitido. Importan la función de producción `validateAsset`.
 - **E2E: 1 escenario con Playwright y Chromium.** Comprueba registro e inicio de sesión, creación de equipo, cambio de estado manteniendo la IP, contenido descargado del CSV, cierre de sesión y protección de rutas, separación entre dos usuarios y eliminación de un equipo. El escenario contiene varias aserciones, aunque Vitest/Playwright lo contabilizan como un test.
 
 `npm run test:e2e` ejecuta primero `src/test-db-init.js` y luego Playwright. El inicializador crea `inventario_test` si todavía no existe y crea las tablas que falten. No borra los datos de esa base en ejecuciones posteriores; las cuentas y activos de prueba pueden permanecer allí. La configuración de Playwright inicia otro servidor en `127.0.0.1:3001` con esa base.
+
+Para ejecutar las pruebas:
+
+```bash
+npm run test:cliente
+npm run test:servidor
+npx playwright install chromium
+npm run test:e2e
+```
+
+PostgreSQL debe estar iniciado y `DATABASE_URL` debe estar configurada. La prueba E2E usa `inventario_test`, no la base normal `inventario`.
 
 ## Despliegue previsto en Render
 

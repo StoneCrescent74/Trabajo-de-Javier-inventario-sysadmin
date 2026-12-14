@@ -16,7 +16,11 @@ La aplicación permite mantener en un mismo lugar datos básicos de los equipos:
 - Filtrado de la lista por estado en el navegador.
 - Aislamiento de los equipos por usuario.
 - Exportación del inventario propio a `inventario.csv`.
-- Pruebas unitarias de cliente y servidor, además de una prueba E2E con Chromium.
+- Se han superado 3 pruebas unitarias de cliente, 4 de servidor y 1 prueba E2E con Chromium.
+
+## Arquitectura
+
+El navegador muestra las páginas y envía peticiones a un servidor Node.js con Express. El servidor valida los datos, gestiona las sesiones y consulta PostgreSQL. La base guarda las cuentas, los equipos y las sesiones. La guía de [documentación técnica](docs/tecnica.md) explica con más detalle la arquitectura, el modelo de datos, las rutas, la autenticación y la exportación CSV.
 
 ## Tecnologías
 
@@ -88,6 +92,7 @@ La aplicación permite mantener en un mismo lugar datos básicos de los equipos:
 8. Abre [http://localhost:3000](http://localhost:3000), regístrate e inicia sesión.
 
 Para detener la aplicación, pulsa `Ctrl+C`. Para detener PostgreSQL sin borrar su volumen, ejecuta `podman compose -f compose.yaml down`.
+Si has iniciado el servicio con `docker-compose`, puedes detenerlo con `docker-compose -f compose.yaml down`.
 
 ## Configuración de `.env`
 
@@ -99,6 +104,7 @@ La aplicación utiliza estas variables:
 | `SESSION_SECRET` | Clave privada usada para firmar las sesiones. Genera un valor propio; no lo publiques ni lo subas al repositorio. |
 | `NODE_ENV` | Entorno de ejecución. Usa `development` en local y `production` en producción. |
 | `PORT` | Puerto HTTP de la aplicación; por defecto es `3000`. |
+| `TEST_DATABASE_URL` | Opcional. URL de la base `inventario_test` para las pruebas E2E; si no se indica, se usa el mismo servidor y credenciales de `DATABASE_URL` con el nombre de base `inventario_test`. |
 
 En producción las variables se configuran en el panel del proveedor, no en un archivo `.env`. El proyecto ignora `.env` mediante `.gitignore`.
 
@@ -110,6 +116,8 @@ Instala Chromium una vez por equipo:
 npx playwright install chromium
 ```
 
+Para la prueba E2E, PostgreSQL debe estar iniciado y `.env` debe tener `DATABASE_URL` configurada. La prueba prepara la base separada `inventario_test`; no usa la base normal `inventario`.
+
 Ejecuta cada suite con:
 
 ```bash
@@ -118,12 +126,12 @@ npm run test:servidor
 npm run test:e2e
 ```
 
-La prueba E2E prepara `inventario_test` y levanta la aplicación en el puerto `3001`. No utiliza la base `inventario`. Para abrir el informe HTML generado por Playwright:
+Los comandos ejecutan, respectivamente, 3 pruebas de cliente, 4 de servidor y 1 E2E. Esta última levanta la aplicación en el puerto `3001`. Para abrir el informe HTML generado por Playwright:
 
 ```bash
 npx playwright show-report
 ```
 
-## URL pública
+## Despliegue
 
-URL pública de la aplicación: **[Añadir aquí la URL cuando se despliegue]**.
+El despliegue en Render está pendiente, así que todavía no hay una URL pública. El procedimiento previsto y las variables necesarias se describen en la [guía técnica](docs/tecnica.md#despliegue-previsto-en-render).

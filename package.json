@@ -1,0 +1,29 @@
+{
+  "name": "inventario-sysadmin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Inventario SysAdmin para 2.º de ASIR",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "start:test": "node src/server.js",
+    "db:init": "node src/db-init.js",
+    "db:test:init": "node src/test-db-init.js",
+    "test:cliente": "vitest run tests/unit/cliente.test.js",
+    "test:servidor": "vitest run tests/unit/servidor.test.js",
+    "test:e2e": "npm run db:test:init && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "vitest": "3.2.4"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "connect-pg-simple": "^10.0.0",
+    "csv-stringify": "^6.9.0",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-session": "^1.19.0",
+    "pg": "^8.16.3"
+  }
+}

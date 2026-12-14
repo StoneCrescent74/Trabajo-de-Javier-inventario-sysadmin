@@ -1,0 +1,129 @@
+# Inventario SysAdmin
+
+## Descripción
+
+Inventario SysAdmin es una aplicación web sencilla para que un administrador de sistemas registre y consulte los equipos de su entorno. Cada usuario tiene su propio inventario, donde puede gestionar servidores y máquinas virtuales, revisar su estado y descargar los datos en CSV.
+
+## Objetivo y utilidad
+
+La aplicación permite mantener en un mismo lugar datos básicos de los equipos: nombre, tipo, dirección IP, sistema operativo y estado. Puede servir como ejercicio de administración y desarrollo web, y como inventario pequeño para un laboratorio o entorno de prácticas. No pretende sustituir una plataforma de gestión de activos completa.
+
+## Funcionalidades
+
+- Registro de usuarios e inicio y cierre de sesión.
+- Alta, edición y eliminación de servidores y máquinas virtuales.
+- Estados disponibles: Activo, En mantenimiento y Baja.
+- Filtrado de la lista por estado en el navegador.
+- Aislamiento de los equipos por usuario.
+- Exportación del inventario propio a `inventario.csv`.
+- Pruebas unitarias de cliente y servidor, además de una prueba E2E con Chromium.
+
+## Tecnologías
+
+- **Node.js y npm:** ejecutan el servidor y gestionan las dependencias.
+- **Express:** sirve las páginas y proporciona la API HTTP.
+- **HTML, CSS y JavaScript:** forman la interfaz, el formulario y la tabla del inventario.
+- **PostgreSQL 16:** almacena usuarios, sesiones y equipos.
+- **node-postgres (`pg`):** conecta Node.js con PostgreSQL.
+- **bcrypt:** guarda las contraseñas como hashes.
+- **express-session y connect-pg-simple:** mantienen sesiones en PostgreSQL.
+- **csv-stringify:** crea el archivo CSV.
+- **Vitest:** ejecuta las pruebas unitarias.
+- **Playwright y Chromium:** automatizan la prueba de extremo a extremo.
+- **Podman y Compose:** ejecutan PostgreSQL en un contenedor local.
+
+## Requisitos
+
+- Linux, Node.js 18 o posterior y npm.
+- Podman instalado y un proveedor Compose disponible para `podman compose` (por ejemplo, `podman-compose` o `docker-compose`).
+- OpenSSL para generar una clave de sesión local.
+- Conexión a Internet la primera vez para instalar paquetes y Chromium.
+- El puerto `5433` disponible para PostgreSQL y el puerto `3000` disponible para la aplicación. La prueba E2E usa además el puerto `3001`.
+
+## Instalación y ejecución local en Linux
+
+1. Abre una terminal en la carpeta del proyecto.
+2. Inicia PostgreSQL con Podman Compose:
+
+   ```bash
+   podman compose -f compose.yaml up -d
+   ```
+
+   El archivo Compose publica PostgreSQL solo en `127.0.0.1:5433` y conserva sus datos en el volumen `postgres_data`.
+
+   Si en tu equipo utilizas el comando clásico `docker-compose` conectado al socket de Podman, puedes usar `docker-compose -f compose.yaml up -d` en su lugar. En una instalación rootless de Podman, puede ser necesario activar primero el socket y definir `DOCKER_HOST` según la configuración local de Podman.
+
+3. Crea el archivo local de configuración:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. Genera un valor para `SESSION_SECRET`:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+   Copia el resultado en `SESSION_SECRET` dentro de `.env`. No uses el texto marcador del ejemplo en un despliegue. El `DATABASE_URL` de la plantilla ya apunta a la base local `inventario`; si cambias los valores de PostgreSQL en `compose.yaml`, actualiza también esa URL.
+
+5. Instala las dependencias fijadas por el archivo de bloqueo:
+
+   ```bash
+   npm ci
+   ```
+
+6. Crea las tablas e índices que falten en la base indicada por `DATABASE_URL`:
+
+   ```bash
+   npm run db:init
+   ```
+
+7. Arranca la aplicación:
+
+   ```bash
+   npm start
+   ```
+
+8. Abre [http://localhost:3000](http://localhost:3000), regístrate e inicia sesión.
+
+Para detener la aplicación, pulsa `Ctrl+C`. Para detener PostgreSQL sin borrar su volumen, ejecuta `podman compose -f compose.yaml down`.
+
+## Configuración de `.env`
+
+La aplicación utiliza estas variables:
+
+| Variable | Uso |
+| --- | --- |
+| `DATABASE_URL` | URL de conexión a PostgreSQL. En local debe coincidir con las credenciales y la base configuradas en `compose.yaml`. |
+| `SESSION_SECRET` | Clave privada usada para firmar las sesiones. Genera un valor propio; no lo publiques ni lo subas al repositorio. |
+| `NODE_ENV` | Entorno de ejecución. Usa `development` en local y `production` en producción. |
+| `PORT` | Puerto HTTP de la aplicación; por defecto es `3000`. |
+
+En producción las variables se configuran en el panel del proveedor, no en un archivo `.env`. El proyecto ignora `.env` mediante `.gitignore`.
+
+## Pruebas
+
+Instala Chromium una vez por equipo:
+
+```bash
+npx playwright install chromium
+```
+
+Ejecuta cada suite con:
+
+```bash
+npm run test:cliente
+npm run test:servidor
+npm run test:e2e
+```
+
+La prueba E2E prepara `inventario_test` y levanta la aplicación en el puerto `3001`. No utiliza la base `inventario`. Para abrir el informe HTML generado por Playwright:
+
+```bash
+npx playwright show-report
+```
+
+## URL pública
+
+URL pública de la aplicación: **[Añadir aquí la URL cuando se despliegue]**.

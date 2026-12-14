@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mi inventario | Inventario SysAdmin</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/asset-filters.js" defer></script>
+    <script src="/inventario.js" defer></script>
+  </head>
+  <body>
+    <main class="inventory-main">
+      <header class="inventory-header">
+        <h1>Mi inventario</h1>
+        <form class="logout-form" action="/logout" method="post">
+          <button type="submit">Cerrar sesión</button>
+        </form>
+      </header>
+
+      <section class="inventory-tools" aria-labelledby="asset-form-title">
+        <h2 id="asset-form-title">Añadir equipo</h2>
+        <p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <form id="asset-form">
+          <label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" type="text" maxlength="120" required>
+
+          <label for="tipo">Tipo</label>
+          <select id="tipo" name="tipo" required>
+            <option value="Servidor">Servidor</option>
+            <option value="Máquina virtual">Máquina virtual</option>
+          </select>
+
+          <label for="direccion_ip">Dirección IP</label>
+          <input id="direccion_ip" name="direccion_ip" type="text" inputmode="decimal" required>
+
+          <label for="sistema_operativo">Sistema operativo</label>
+          <input id="sistema_operativo" name="sistema_operativo" type="text" maxlength="120" required>
+
+          <label for="estado">Estado</label>
+          <select id="estado" name="estado" required>
+            <option value="Activo">Activo</option>
+            <option value="En mantenimiento">En mantenimiento</option>
+            <option value="Baja">Baja</option>
+          </select>
+
+          <div class="asset-form-actions">
+            <button id="submit-asset" type="submit">Añadir equipo</button>
+            <button id="cancel-edit" class="secondary-button" type="button" hidden>Cancelar edición</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="asset-list" aria-labelledby="asset-list-title">
+        <div class="asset-list-header">
+          <h2 id="asset-list-title">Equipos</h2>
+          <label for="status-filter">Estado</label>
+          <select id="status-filter">
+            <option value="Todos">Todos</option>
+            <option value="Activo">Activo</option>
+            <option value="En mantenimiento">En mantenimiento</option>
+            <option value="Baja">Baja</option>
+          </select>
+          <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
+        </div>
+        <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Nombre</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Dirección IP</th>
+                <th scope="col">Sistema operativo</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="asset-rows">
+              <tr><td colspan="6">Cargando equipos...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,268 @@
+const express = require('express');
+const path = require('node:path');
+const bcrypt = require('bcrypt');
+const { stringify } = require('csv-stringify/sync');
+const session = require('express-session');
+const connectPgSimple = require('connect-pg-simple');
+const { Pool } = require('pg');
+const config = require('./config');
+
+const app = express();
+const publicDirectory = path.join(__dirname, '..', 'public');
+const sessionCookieName = 'inventario.sid';
+const isProduction = config.NODE_ENV === 'production';
+const { assetStatuses, validateAsset } = require('./asset-validation');
+const pool = new Pool({ connectionString: config.DATABASE_URL });
+const PgSession = connectPgSimple(session);
+
+if (!config.SESSION_SECRET) {
+  throw new Error('Define SESSION_SECRET en el entorno antes de iniciar el servidor.');
+}
+
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
+
+app.use(express.static(publicDirectory));
+app.use(express.urlencoded({ extended: false }));
+app.use(express.json());
+app.use(session({
+  name: sessionCookieName,
+  store: new PgSession({ pool, createTableIfMissing: false }),
+  secret: config.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'lax',
+    maxAge: 24 * 60 * 60 * 1000,
+  },
+}));
+
+app.get('/', (request, response) => {
+  response.sendFile(path.join(publicDirectory, 'index.html'));
+});
+
+app.get('/registro', (request, response) => {
+  response.sendFile(path.join(publicDirectory, 'registro.html'));
+});
+
+app.post('/registro', async (request, response, next) => {
+  const email = typeof request.body.email === 'string'
+    ? request.body.email.trim().toLowerCase()
+    : '';
+  const password = typeof request.body.password === 'string' ? request.body.password : '';
+
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    || email.length > 254
+    || Array.from(password).length < 8
+    || Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    return response.redirect('/registro?error=invalid');
+  }
+
+  try {
+    const passwordHash = await bcrypt.hash(password, 12);
+    await pool.query(
+      'INSERT INTO usuarios (email, password_hash) VALUES ($1, $2)',
+      [email, passwordHash],
+    );
+    return response.redirect('/login?registered=1');
+  } catch (error) {
+    if (error.code === '23505') {
+      return response.redirect('/registro?error=exists');
+    }
+    return next(error);
+  }
+});
+
+app.get('/login', (request, response) => {
+  response.sendFile(path.join(publicDirectory, 'login.html'));
+});
+
+app.post('/login', async (request, response, next) => {
+  const email = typeof request.body.email === 'string'
+    ? request.body.email.trim().toLowerCase()
+    : '';
+  const password = typeof request.body.password === 'string' ? request.body.password : '';
+
+  try {
+    const result = await pool.query(
+      'SELECT id, password_hash FROM usuarios WHERE email = $1',
+      [email],
+    );
+    const user = result.rows[0];
+
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return response.redirect('/login?error=invalid');
+    }
+
+    request.session.regenerate((error) => {
+      if (error) return next(error);
+
+      request.session.userId = user.id;
+      request.session.save((saveError) => {
+        if (saveError) return next(saveError);
+        return response.redirect('/inventario');
+      });
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+function requireAuthentication(request, response, next) {
+  if (!request.session.userId) {
+    return response.redirect('/login');
+  }
+  return next();
+}
+
+function parseAssetId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function escapeFormulaAfterWhitespace(value) {
+  return /^\s+[=+\-@＝＋－＠]/u.test(value) ? `'${value}` : value;
+}
+
+app.get('/api/activos', requireAuthentication, async (request, response) => {
+  const requestedStatus = request.query.estado;
+  const estado = requestedStatus && requestedStatus !== 'Todos' ? requestedStatus : null;
+
+  if (estado && !assetStatuses.includes(estado)) {
+    return response.status(400).json({ error: 'El estado solicitado no es válido.' });
+  }
+
+  const result = await pool.query(
+    `SELECT id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado
+     FROM activos
+     WHERE usuario_id = $1 AND ($2::text IS NULL OR estado = $2)
+     ORDER BY id DESC`,
+    [request.session.userId, estado],
+  );
+  return response.json(result.rows);
+});
+
+app.get('/api/activos/exportar', requireAuthentication, async (request, response) => {
+  const columns = ['nombre', 'tipo', 'ip', 'sistema_operativo', 'estado'];
+  const result = await pool.query(
+    `SELECT nombre, tipo, host(direccion_ip) AS ip, sistema_operativo, estado
+     FROM activos
+     WHERE usuario_id = $1
+     ORDER BY id DESC`,
+    [request.session.userId],
+  );
+  const rows = result.rows.map((asset) => Object.fromEntries(
+    columns.map((column) => [column, escapeFormulaAfterWhitespace(asset[column])]),
+  ));
+  const csv = stringify(rows, {
+    header: true,
+    columns,
+    escape_formulas: true,
+  });
+
+  response.set({
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="inventario.csv"',
+  });
+  return response.send(csv);
+});
+
+app.post('/api/activos', requireAuthentication, async (request, response) => {
+  const asset = validateAsset(request.body);
+  if (!asset) {
+    return response.status(400).json({ error: 'Completa los campos y comprueba la IP y las opciones.' });
+  }
+
+  const result = await pool.query(
+    `INSERT INTO activos (usuario_id, nombre, tipo, direccion_ip, sistema_operativo, estado)
+     VALUES ($1, $2, $3, $4, $5, $6)
+    RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado`,
+    [
+      request.session.userId,
+      asset.nombre,
+      asset.tipo,
+      asset.direccion_ip,
+      asset.sistema_operativo,
+      asset.estado,
+    ],
+  );
+  return response.status(201).json(result.rows[0]);
+});
+
+app.put('/api/activos/:id', requireAuthentication, async (request, response) => {
+  const id = parseAssetId(request.params.id);
+  const asset = validateAsset(request.body);
+  if (!id) {
+    return response.status(400).json({ error: 'El identificador no es válido.' });
+  }
+  if (!asset) {
+    return response.status(400).json({ error: 'Completa los campos y comprueba la IP y las opciones.' });
+  }
+
+  const result = await pool.query(
+    `UPDATE activos
+     SET nombre = $1, tipo = $2, direccion_ip = $3, sistema_operativo = $4, estado = $5
+     WHERE id = $6 AND usuario_id = $7
+    RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado`,
+    [
+      asset.nombre,
+      asset.tipo,
+      asset.direccion_ip,
+      asset.sistema_operativo,
+      asset.estado,
+      id,
+      request.session.userId,
+    ],
+  );
+  if (!result.rowCount) {
+    return response.status(404).json({ error: 'No se encontró el equipo.' });
+  }
+  return response.json(result.rows[0]);
+});
+
+app.delete('/api/activos/:id', requireAuthentication, async (request, response) => {
+  const id = parseAssetId(request.params.id);
+  if (!id) {
+    return response.status(400).json({ error: 'El identificador no es válido.' });
+  }
+
+  const result = await pool.query(
+    'DELETE FROM activos WHERE id = $1 AND usuario_id = $2 RETURNING id',
+    [id, request.session.userId],
+  );
+  if (!result.rowCount) {
+    return response.status(404).json({ error: 'No se encontró el equipo.' });
+  }
+  return response.status(204).end();
+});
+
+app.get('/inventario', requireAuthentication, (request, response) => {
+  response.sendFile(path.join(__dirname, 'views', 'inventario.html'));
+});
+
+app.post('/logout', (request, response, next) => {
+  request.session.destroy((error) => {
+    if (error) return next(error);
+    response.clearCookie(sessionCookieName, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+    });
+    return response.redirect('/login');
+  });
+});
+
+app.use((error, request, response, next) => {
+  console.error(error);
+  if (response.headersSent) return next(error);
+  return response.status(500).send('Ha ocurrido un error. Inténtalo de nuevo más tarde.');
+});
+
+app.listen(config.PORT, '0.0.0.0', () => {
+  console.log(`Inventario SysAdmin escuchando en el puerto ${config.PORT} (${config.NODE_ENV})`);
+});

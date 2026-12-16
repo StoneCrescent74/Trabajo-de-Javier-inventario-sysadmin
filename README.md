@@ -1,8 +1,14 @@
 # Inventario SysAdmin
 
+## Ampliación para aulas
+
+Consulta la [guía de defensa para cuatro estudiantes](docs/defensa.md) y el [esquema técnico](docs/tecnica.md). En instalaciones existentes, guarda una copia de seguridad, detén la aplicación, comprueba DATABASE_URL y ejecuta `npm run db:init` antes de `npm start`. La migración conserva los registros y requiere permiso para alterar tablas y crear funciones. No reconstruye cambios anteriores.
+
+Introduce edificio, planta y aula o sala juntos. En software escribe una instalación por línea, por ejemplo `LibreOffice | 24.8`. Para trasladar un equipo usa **Editar** y cambia el destino. **Historial** muestra los cambios. **Eliminar** archiva la ficha y la oculta. Para conservarla visible utiliza el estado **Baja**.
+
 ## Descripción
 
-Inventario SysAdmin es una aplicación web sencilla para que un administrador de sistemas registre y consulte los equipos de su entorno. Cada usuario tiene su propio inventario, donde puede gestionar servidores y máquinas virtuales, revisar su estado y descargar los datos en CSV.
+Inventario SysAdmin es una aplicación web sencilla para que un administrador de sistemas registre y consulte los equipos de su entorno. Cada usuario tiene su propio inventario, donde puede gestionar PC, portátiles, servidores y máquinas virtuales, revisar su estado y descargar los datos en CSV.
 
 ## Objetivo y utilidad
 
@@ -11,7 +17,7 @@ La aplicación permite mantener en un mismo lugar datos básicos de los equipos:
 ## Funcionalidades
 
 - Registro de usuarios e inicio y cierre de sesión.
-- Alta, edición y eliminación de servidores y máquinas virtuales.
+- alta, edición y archivo de PC, portátiles, servidores y máquinas virtuales.
 - Estados disponibles: Activo, En mantenimiento y Baja.
 - Filtrado de la lista por estado en el navegador.
 - Aislamiento de los equipos por usuario.

@@ -39,6 +39,9 @@ async function initializeDatabase(databaseUrl = config.DATABASE_URL) {
     `);
     await client.query('CREATE INDEX IF NOT EXISTS idx_activos_usuario_id ON activos (usuario_id)');
 
+    const sql = require('node:fs').readFileSync(__dirname + '/ampliacion.sql', 'utf8');
+    await client.query(sql);
+
     console.log('Conexión a PostgreSQL correcta.');
   } finally {
     await client.end();

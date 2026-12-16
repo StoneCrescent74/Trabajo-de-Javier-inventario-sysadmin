@@ -26,7 +26,7 @@
 
           <label for="tipo">Tipo</label>
           <select id="tipo" name="tipo" required>
-            <option value="Servidor">Servidor</option>
+            <option>PC</option><option>Portátil</option><option selected value="Servidor">Servidor</option>
             <option value="Máquina virtual">Máquina virtual</option>
           </select>
 
@@ -43,6 +43,23 @@
             <option value="Baja">Baja</option>
           </select>
 
+          <fieldset class="details-grid">
+            <legend>Ubicación y configuración</legend>
+            <label>Reutilizar ubicación<select id="reuse"><option value="">Introducir a mano</option></select></label>
+            <label>Edificio<input name="edificio" maxlength="120"></label>
+            <label>Planta<input name="planta" maxlength="120"></label>
+            <label>Aula o sala<input name="espacio" maxlength="120"></label>
+            <label>Marca<input name="marca" maxlength="120"></label>
+            <label>Modelo<input name="modelo" maxlength="120"></label>
+            <label>Número de serie<input name="serie" maxlength="120"></label>
+            <label>Procesador<input name="procesador" maxlength="120"></label>
+            <label>RAM (GB)<input name="ram_gb" maxlength="120"></label>
+            <label>GPU<input name="gpu" maxlength="120"></label>
+            <label>Almacenamiento<input name="almacenamiento" maxlength="120"></label>
+            <label>Software · un programa | versión por línea
+              <textarea name="software" maxlength="8000" placeholder="Firefox | 128"></textarea>
+            </label>
+          </fieldset>
           <div class="asset-form-actions">
             <button id="submit-asset" type="submit">Añadir equipo</button>
             <button id="cancel-edit" class="secondary-button" type="button" hidden>Cancelar edición</button>
@@ -62,6 +79,19 @@
           </select>
           <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
         </div>
+        <div class="details-grid" id="search">
+          <label>Ubicación<input name="location"></label>
+          <label>Hardware o serie<input name="hardware"></label>
+          <label>SO<input name="os"></label>
+          <label>Programa o versión<input name="software"></label>
+        </div>
+        <p>El CSV incluye todos los equipos sin archivar.</p>
+        <details>
+          <summary>Distribución y comparación por aula o sala</summary>
+          <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
+          <div id="rooms"></div>
+        </details>
+        <dialog id="history"><form method="dialog"><button>Cerrar</button></form><pre></pre></dialog>
         <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
         <div class="table-scroll">
           <table>
@@ -72,11 +102,12 @@
                 <th scope="col">Dirección IP</th>
                 <th scope="col">Sistema operativo</th>
                 <th scope="col">Estado</th>
+                <th>Ubicación y ficha</th>
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody id="asset-rows">
-              <tr><td colspan="6">Cargando equipos...</td></tr>
+              <tr><td colspan="7">Cargando equipos...</td></tr>
             </tbody>
           </table>
         </div>

@@ -11,7 +11,7 @@ const app = express();
 const publicDirectory = path.join(__dirname, '..', 'public');
 const sessionCookieName = 'inventario.sid';
 const isProduction = config.NODE_ENV === 'production';
-const { assetStatuses, validateAsset } = require('./asset-validation');
+const { assetStatuses, validateAsset, extraFields } = require('./asset-validation');
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 const PgSession = connectPgSimple(session);
 
@@ -138,9 +138,10 @@ app.get('/api/activos', requireAuthentication, async (request, response) => {
   }
 
   const result = await pool.query(
-    `SELECT id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado
+    `SELECT id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado,
+            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio
      FROM activos
-     WHERE usuario_id = $1 AND ($2::text IS NULL OR estado = $2)
+     WHERE NOT archivado AND usuario_id = $1 AND ($2::text IS NULL OR estado = $2)
      ORDER BY id DESC`,
     [request.session.userId, estado],
   );
@@ -148,11 +149,12 @@ app.get('/api/activos', requireAuthentication, async (request, response) => {
 });
 
 app.get('/api/activos/exportar', requireAuthentication, async (request, response) => {
-  const columns = ['nombre', 'tipo', 'ip', 'sistema_operativo', 'estado'];
+  const columns = ['nombre', 'tipo', 'ip', 'sistema_operativo', 'estado', ...extraFields, 'id'];
   const result = await pool.query(
-    `SELECT nombre, tipo, host(direccion_ip) AS ip, sistema_operativo, estado
+    `SELECT nombre, tipo, host(direccion_ip) AS ip, id, sistema_operativo, estado,
+            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio
      FROM activos
-     WHERE usuario_id = $1
+     WHERE NOT archivado AND usuario_id = $1
      ORDER BY id DESC`,
     [request.session.userId],
   );
@@ -175,13 +177,15 @@ app.get('/api/activos/exportar', requireAuthentication, async (request, response
 app.post('/api/activos', requireAuthentication, async (request, response) => {
   const asset = validateAsset(request.body);
   if (!asset) {
-    return response.status(400).json({ error: 'Completa los campos y comprueba la IP y las opciones.' });
+    return response.status(400).json({ error: 'Comprueba la IP, la RAM (entero positivo), la ubicación completa y el formato programa | versión.' });
   }
 
   const result = await pool.query(
-    `INSERT INTO activos (usuario_id, nombre, tipo, direccion_ip, sistema_operativo, estado)
-     VALUES ($1, $2, $3, $4, $5, $6)
-    RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado`,
+    `INSERT INTO activos (usuario_id, nombre, tipo, direccion_ip, sistema_operativo, estado,
+       marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio)
+     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, '')::integer, NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''), NULLIF($15, ''), NULLIF($16, ''), NULLIF($17, ''))
+    RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado,
+      marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio`,
     [
       request.session.userId,
       asset.nombre,
@@ -189,6 +193,7 @@ app.post('/api/activos', requireAuthentication, async (request, response) => {
       asset.direccion_ip,
       asset.sistema_operativo,
       asset.estado,
+      ...extraFields.map(key => asset[key] ?? null),
     ],
   );
   return response.status(201).json(result.rows[0]);
@@ -201,14 +206,26 @@ app.put('/api/activos/:id', requireAuthentication, async (request, response) => 
     return response.status(400).json({ error: 'El identificador no es válido.' });
   }
   if (!asset) {
-    return response.status(400).json({ error: 'Completa los campos y comprueba la IP y las opciones.' });
+    return response.status(400).json({ error: 'Comprueba la IP, la RAM (entero positivo), la ubicación completa y el formato programa | versión.' });
   }
 
   const result = await pool.query(
     `UPDATE activos
-     SET nombre = $1, tipo = $2, direccion_ip = $3, sistema_operativo = $4, estado = $5
-     WHERE id = $6 AND usuario_id = $7
-    RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado`,
+     SET nombre = $1, tipo = $2, direccion_ip = $3, sistema_operativo = $4, estado = $5,
+         marca = CASE WHEN $8::text IS NULL THEN marca ELSE NULLIF($8, '') END,
+         modelo = CASE WHEN $9::text IS NULL THEN modelo ELSE NULLIF($9, '') END,
+         serie = CASE WHEN $10::text IS NULL THEN serie ELSE NULLIF($10, '') END,
+         procesador = CASE WHEN $11::text IS NULL THEN procesador ELSE NULLIF($11, '') END,
+         ram_gb = CASE WHEN $12::text IS NULL THEN ram_gb ELSE NULLIF($12, '')::integer END,
+         gpu = CASE WHEN $13::text IS NULL THEN gpu ELSE NULLIF($13, '') END,
+         almacenamiento = CASE WHEN $14::text IS NULL THEN almacenamiento ELSE NULLIF($14, '') END,
+         software = CASE WHEN $15::text IS NULL THEN software ELSE NULLIF($15, '') END,
+         edificio = CASE WHEN $16::text IS NULL THEN edificio ELSE NULLIF($16, '') END,
+         planta = CASE WHEN $17::text IS NULL THEN planta ELSE NULLIF($17, '') END,
+         espacio = CASE WHEN $18::text IS NULL THEN espacio ELSE NULLIF($18, '') END
+     WHERE NOT archivado AND id = $6 AND usuario_id = $7
+    RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado,
+      marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio`,
     [
       asset.nombre,
       asset.tipo,
@@ -217,12 +234,25 @@ app.put('/api/activos/:id', requireAuthentication, async (request, response) => 
       asset.estado,
       id,
       request.session.userId,
+      ...extraFields.map(key => asset[key] ?? null),
     ],
   );
   if (!result.rowCount) {
     return response.status(404).json({ error: 'No se encontró el equipo.' });
   }
   return response.json(result.rows[0]);
+});
+
+app.get('/api/activos/:id/historial', requireAuthentication, async (request, response) => {
+  const id = parseAssetId(request.params.id);
+  if (!id) return response.sendStatus(400);
+  const result = await pool.query(
+    `SELECT h.fecha, h.antes, h.despues
+     FROM historial h JOIN activos a ON a.id = h.activo_id
+     WHERE a.id = $1 AND a.usuario_id = $2 ORDER BY h.id DESC`,
+    [id, request.session.userId],
+  );
+  return response.json(result.rows);
 });
 
 app.delete('/api/activos/:id', requireAuthentication, async (request, response) => {
@@ -232,7 +262,7 @@ app.delete('/api/activos/:id', requireAuthentication, async (request, response) 
   }
 
   const result = await pool.query(
-    'DELETE FROM activos WHERE id = $1 AND usuario_id = $2 RETURNING id',
+    'UPDATE activos SET archivado = true WHERE NOT archivado AND id = $1 AND usuario_id = $2 RETURNING id',
     [id, request.session.userId],
   );
   if (!result.rowCount) {

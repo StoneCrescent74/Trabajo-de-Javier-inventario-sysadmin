@@ -229,3 +229,16 @@ td.actions {
     font-size: 2rem;
   }
 }
+.details-grid, #rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+  min-width: 0;
+}
+.details-grid :is(input, textarea) { display:block; width:100%; box-sizing:border-box; }
+#rooms section, dialog { padding:1rem; border:1px solid #8796aa; border-radius:.6rem; }
+#rooms p, dialog pre, td:nth-child(6) { white-space:pre-wrap; overflow-wrap:anywhere; }
+dialog { max-width:min(90%, 45rem); }
+summary { cursor:pointer; font-weight:bold; }
+#asset-form fieldset { grid-column: 1 / -1; }

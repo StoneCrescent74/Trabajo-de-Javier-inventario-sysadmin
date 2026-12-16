@@ -28,3 +28,8 @@ describe('validación de equipos del servidor', () => {
     expect(validateAsset({ ...validAsset, estado: 'Disponible' })).toBeNull();
   });
 });
+it('rechaza fichas incoherentes', () => {
+  for (const data of [{ ram_gb: -2 }, { edificio: 'A' }, { software: 'Sin versión' }]) {
+    expect(validateAsset({ ...validAsset, ...data })).toBeNull();
+  }
+});

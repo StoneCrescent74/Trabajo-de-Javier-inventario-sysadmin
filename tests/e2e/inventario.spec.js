@@ -158,3 +158,42 @@ test('aísla los equipos entre usuarios y bloquea operaciones cruzadas', async (
   await expect(firstAssetRow).toContainText('192.0.2.10');
   await expect(firstAssetRow).not.toContainText('Equipo ajeno');
 });
+
+test('traslado y ampliación con el mismo identificador', async ({ page }) => {
+  await registerAndLogin(page, uniqueEmail('aula'));
+  await page.getByLabel('Edificio').fill('Norte');
+  await page.getByLabel('Planta').fill('0');
+  await page.getByLabel('Aula o sala', { exact: true }).fill('101');
+  await page.getByLabel('RAM (GB)').fill('8');
+  await page.locator('textarea').fill('Firefox | 128');
+  const row = await createAsset(page, 'PC01', '192.0.2.42');
+  const id = await row.getAttribute('data-id');
+  await row.getByText('Editar').click();
+  await expect(page.locator('[name=espacio]')).toHaveValue('101');
+  await page.locator('[name=espacio]').fill('102');
+  await page.locator('[name=ram_gb]').fill('16');
+  await page.getByText('Guardar cambios').click();
+  await expect(row).toContainText('102');
+  await expect(row).toHaveAttribute('data-id', id);
+  await row.getByText('Historial').click();
+  await expect(page.locator('dialog')).toContainText('espacio: 101 → 102');
+  await expect(page.locator('dialog')).toContainText('ram_gb: 8 → 16');
+  const csv = await page.request.get('/api/activos/exportar');
+  expect(await csv.text()).toContain('Firefox | 128,Norte,0,102');
+});
+
+test('reutiliza una sala y compara dos perfiles', async ({ page }) => {
+  await registerAndLogin(page, uniqueEmail('perfiles'));
+  await page.getByLabel('Edificio').fill('Sur');
+  await page.getByLabel('Planta').fill('1');
+  await page.locator('[name=espacio]').fill('Lab');
+  await createAsset(page, 'Uno', '192.0.2.1');
+  await page.locator('#reuse').selectOption({ label: 'Sur / 1 / Lab' });
+  await page.getByLabel('RAM (GB)').fill('32');
+  await createAsset(page, 'Dos', '192.0.2.2');
+  await page.locator('summary').click();
+  await expect(page.locator('#rooms p')).toHaveCount(2);
+  await page.getByLabel('Hardware o serie').fill('32');
+  await expect(page.locator('#rooms p')).toHaveCount(1);
+  await expect(page.locator('#asset-rows')).toContainText('Dos');
+});

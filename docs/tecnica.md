@@ -39,6 +39,7 @@ Las consultas de equipos siempre filtran también por el identificador de usuari
 | `src/config.js` | Lee las variables de entorno y carga `.env` fuera de producción. |
 | `src/asset-validation.js` | Valida los campos de los equipos y define tipos y estados admitidos. |
 | `src/db-init.js` | Crea las tablas e índices de la base principal si no existen. |
+| `src/ampliacion.sql` | Amplía activos e instala el historial. |
 | `src/test-db-init.js` | Crea `inventario_test` si falta y prepara allí el mismo esquema, sin vaciar la base existente. |
 | `src/views/inventario.html` | Formulario, filtros y tabla del inventario autenticado. |
 | `tests/unit/cliente.test.js` | Prueba la función real de filtro del cliente. |
@@ -67,12 +68,12 @@ La restricción `UNIQUE` sobre `email` también crea el índice único que impid
 | `id` | `SERIAL` | Clave primaria. |
 | `usuario_id` | `INTEGER` | Obligatorio; clave foránea a `usuarios.id`, con `ON DELETE CASCADE`. |
 | `nombre` | `TEXT` | Obligatorio; la aplicación limita su longitud a 120 caracteres. |
-| `tipo` | `TEXT` | Obligatorio; `CHECK` permite `Servidor` o `Máquina virtual`. |
+| `tipo` | `TEXT` | Obligatorio; `CHECK` permite `Servidor`, `PC`, `Portátil` o `Máquina virtual`. |
 | `direccion_ip` | `INET` | Obligatorio; la aplicación comprueba que sea una dirección IP válida. |
 | `sistema_operativo` | `TEXT` | Obligatorio; la aplicación limita su longitud a 120 caracteres. |
 | `estado` | `TEXT` | Obligatorio; `CHECK` permite `Activo`, `En mantenimiento` o `Baja`. |
 
-La relación es de uno a muchos: un usuario puede tener varios activos y cada activo pertenece a un usuario. Al borrar un usuario, PostgreSQL elimina sus activos relacionados. Existe un índice explícito `idx_activos_usuario_id` para las consultas por propietario.
+La relación es de uno a muchos: un usuario puede tener varios activos y cada activo pertenece a un usuario. La referencia al historial impide borrar físicamente activos con eventos, incluso en cascada. Existe un índice explícito `idx_activos_usuario_id` para las consultas por propietario.
 
 ### `session`
 
@@ -112,7 +113,8 @@ Las restricciones de tipos, estados, campos vacíos, longitudes e IP se comprueb
 | `GET` | `/api/activos` | Autenticado | Devuelve los activos del usuario como JSON. Acepta `?estado=` opcional; `Todos` equivale a no filtrar. |
 | `POST` | `/api/activos` | Autenticado | Valida y crea un activo; responde `201` con JSON. |
 | `PUT` | `/api/activos/:id` | Autenticado | Valida y actualiza un activo propio; responde `404` si no existe para ese usuario. |
-| `DELETE` | `/api/activos/:id` | Autenticado | Elimina un activo propio; responde `204` si se borra y `404` si no pertenece al usuario o no existe. |
+| `GET` | `/api/activos/:id/historial` | Autenticado | Cambios propios, del más reciente al más antiguo. |
+| `DELETE` | `/api/activos/:id` | Autenticado | Archiva un activo propio y responde `204` si se archiva y `404` si no pertenece al usuario o no existe. |
 | `GET` | `/api/activos/exportar` | Autenticado | Descarga el inventario propio como CSV. |
 
 La interfaz carga `/api/activos` sin parámetro y aplica el filtro con JavaScript en el navegador. La API también admite el parámetro de estado para otros clientes.
@@ -131,7 +133,7 @@ Fuera de producción, `src/config.js` carga `.env` con dotenv. En producción la
 
 ## Exportación CSV
 
-El endpoint de exportación consulta solo los activos del usuario autenticado y los ordena por identificador descendente. El CSV contiene las columnas `nombre`, `tipo`, `ip`, `sistema_operativo` y `estado`. PostgreSQL devuelve la IP sin máscara CIDR mediante `host(...)`. `csv-stringify` genera la cabecera y escapa valores que podrían interpretarse como fórmulas en una hoja de cálculo. La respuesta se envía como `text/csv; charset=utf-8` con el nombre `inventario.csv`.
+El endpoint de exportación consulta solo los activos del usuario autenticado y los ordena por identificador descendente. El CSV empieza con las columnas `nombre`, `tipo`, `ip`, `sistema_operativo` y `estado`. Siguen marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio e id. PostgreSQL devuelve la IP sin máscara CIDR mediante `host(...)`. `csv-stringify` genera la cabecera y escapa valores que podrían interpretarse como fórmulas en una hoja de cálculo. La respuesta se envía como `text/csv; charset=utf-8` con el nombre `inventario.csv`.
 
 En el navegador, el botón de descarga solicita el endpoint, crea temporalmente un objeto Blob y descarga el archivo.
 
@@ -194,3 +196,18 @@ Durante el desarrollo encontramos estos problemas:
 - Añadir límites de intentos de inicio de sesión, protección CSRF y políticas de contraseña más completas.
 - Ampliar la limpieza de datos E2E si se desea que `inventario_test` quede vacío tras cada ejecución.
 - Añadir un proceso de migraciones para cambios futuros del esquema.
+
+## Extensión del esquema
+
+`usuarios (1) ── (N) activos (1) ── (N) historial`. Las sesiones se mantienen en la tabla original. Ver [SQL ejecutable](../src/ampliacion.sql) y [recorrido de las consultas](defensa.md).
+
+| Tabla | Campos | Tipo y uso |
+|---|---|---|
+| activos | marca, modelo, serie, procesador, gpu, almacenamiento | TEXT opcional. Almacenamiento admite varios discos con capacidad y tecnología. |
+| activos | ram_gb | INTEGER positivo opcional |
+| activos | software | TEXT opcional con pares de programa y versión ordenados |
+| activos | edificio, planta, espacio | TEXT opcional. La aplicación exige los tres o ninguno al usar el formulario. |
+| activos | archivado | BOOLEAN obligatorio, inicialmente falso |
+| historial | id, activo_id | BIGSERIAL PK e INTEGER FK a activos.id |
+| historial | fecha | TIMESTAMPTZ del servidor |
+| historial | antes, despues | JSONB con la fila completa. Solo antes admite NULL. |

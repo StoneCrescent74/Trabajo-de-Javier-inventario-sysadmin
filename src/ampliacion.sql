@@ -1,0 +1,37 @@
+ALTER TABLE activos DROP CONSTRAINT IF EXISTS activos_tipo_check;
+ALTER TABLE activos ADD CONSTRAINT activos_tipo_check
+  CHECK (tipo IN ('Servidor','Máquina virtual','PC','Portátil')),
+  ADD COLUMN IF NOT EXISTS marca text,
+  ADD COLUMN IF NOT EXISTS modelo text,
+  ADD COLUMN IF NOT EXISTS serie text,
+  ADD COLUMN IF NOT EXISTS procesador text,
+  ADD COLUMN IF NOT EXISTS ram_gb integer CHECK (ram_gb > 0),
+  ADD COLUMN IF NOT EXISTS gpu text,
+  ADD COLUMN IF NOT EXISTS almacenamiento text,
+  ADD COLUMN IF NOT EXISTS software text,
+  ADD COLUMN IF NOT EXISTS edificio text,
+  ADD COLUMN IF NOT EXISTS planta text,
+  ADD COLUMN IF NOT EXISTS espacio text,
+  ADD COLUMN IF NOT EXISTS archivado boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS historial (
+  id bigserial PRIMARY KEY,
+  activo_id integer NOT NULL REFERENCES activos(id),
+  fecha timestamptz NOT NULL DEFAULT clock_timestamp(),
+  antes jsonb,
+  despues jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS historial_equipo ON historial(activo_id, id);
+
+CREATE OR REPLACE FUNCTION registrar_cambio() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' OR OLD IS DISTINCT FROM NEW THEN
+    INSERT INTO historial(activo_id, antes, despues)
+    VALUES (NEW.id, to_jsonb(OLD), to_jsonb(NEW));
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS auditar ON activos;
+CREATE TRIGGER auditar AFTER INSERT OR UPDATE ON activos
+FOR EACH ROW EXECUTE FUNCTION registrar_cambio();

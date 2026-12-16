@@ -1,12 +1,41 @@
-function filterAssets(assets, status) {
-  if (status === 'Todos') return assets;
-  return assets.filter((asset) => asset.estado === status);
+function roomName(a) {
+  return a.edificio ? [a.edificio, a.planta, a.espacio].join(' / ') : 'Sin ubicación';
 }
 
-if (typeof window !== 'undefined') {
-  window.filterAssets = filterAssets;
+function hardware(a) {
+  return [a.marca, a.modelo, a.procesador, a.ram_gb && a.ram_gb + ' GB RAM',
+    a.gpu, a.almacenamiento].filter(Boolean).join(' · ');
 }
 
-if (typeof module !== 'undefined' && module.exports) {
+function matches(value, query) {
+  return !query || (value || '').toLowerCase().includes(query.trim().toLowerCase());
+}
+
+function filterAssets(assets, status, query = {}) {
+  return assets.filter(a =>
+    (status === 'Todos' || a.estado === status)
+    && matches(roomName(a), query.location)
+    && matches([hardware(a), a.serie].join(' '), query.hardware)
+    && matches(a.sistema_operativo, query.os)
+    && matches(a.software, query.software));
+}
+
+function groupRooms(assets) {
+  const rooms = new Map();
+  for (const a of assets) {
+    const name = roomName(a);
+    if (!rooms.has(name)) rooms.set(name, { count: 0, profiles: new Map() });
+    const room = rooms.get(name);
+    room.count++;
+    const profile = [a.marca, a.modelo, a.procesador, a.ram_gb && a.ram_gb + ' GB',
+      a.gpu, a.almacenamiento, a.sistema_operativo, a.software]
+      .map(value => value || '—').join(' · ');
+    room.profiles.set(profile, (room.profiles.get(profile) || 0) + 1);
+  }
+  return rooms;
+}
+
+if (typeof module !== 'undefined') {
   module.exports = filterAssets;
+  module.exports.groupRooms = groupRooms;
 }

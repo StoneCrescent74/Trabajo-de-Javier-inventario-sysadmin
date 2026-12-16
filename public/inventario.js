@@ -33,7 +33,7 @@ function renderAssets(assets) {
   if (!assets.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 6;
+    cell.colSpan = 7;
     cell.textContent = 'No hay equipos que mostrar.';
     row.append(cell);
     assetRows.append(row);
@@ -48,11 +48,13 @@ function renderAssets(assets) {
     appendCell(row, asset.direccion_ip);
     appendCell(row, asset.sistema_operativo);
     appendCell(row, asset.estado);
+    appendCell(row, [roomName(asset), hardware(asset), asset.serie, asset.software].filter(Boolean).join('\n'));
 
     const actions = document.createElement('td');
     actions.className = 'actions';
     actions.append(
       createActionButton('Editar', 'edit'),
+      createActionButton('Historial', 'history'),
       createActionButton('Eliminar', 'delete', 'delete-button'),
     );
     row.append(actions);
@@ -67,7 +69,9 @@ async function loadAssets() {
     const response = await fetch('/api/activos');
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'No se pudieron cargar los equipos.');
-    renderAssets(filterAssets(result, statusFilter.value));
+    inventory = result;
+    fillLocations();
+    refresh();
   } catch (error) {
     listFeedback.textContent = error.message;
     assetRows.replaceChildren();
@@ -113,6 +117,7 @@ assetRows.addEventListener('click', async (event) => {
   const row = button.closest('tr');
   const assetId = row.dataset.id;
 
+  if (button.dataset.action === 'history') return showHistory(assetId);
   if (button.dataset.action === 'edit') {
     const response = await fetch('/api/activos');
     if (!response.ok) {
@@ -137,7 +142,7 @@ assetRows.addEventListener('click', async (event) => {
 
   if (button.dataset.action === 'delete') {
     const name = row.cells[0].textContent;
-    if (!window.confirm(`¿Eliminar el equipo «${name}»?`)) return;
+    if (!window.confirm(`¿Archivar el equipo «${name}»?`)) return;
 
     try {
       const response = await fetch(`/api/activos/${assetId}`, { method: 'DELETE' });
@@ -153,7 +158,7 @@ assetRows.addEventListener('click', async (event) => {
   }
 });
 
-statusFilter.addEventListener('change', loadAssets);
+statusFilter.addEventListener('change', refresh);
 cancelEditButton.addEventListener('click', resetAssetForm);
 exportButton.addEventListener('click', async () => {
   listFeedback.textContent = '';
@@ -177,5 +182,74 @@ exportButton.addEventListener('click', async () => {
   } catch (error) {
     listFeedback.textContent = error.message;
   }
+});
+
+let inventory = [];
+const search = document.querySelector('#search');
+search.addEventListener('input', refresh);
+
+function refresh() {
+  const query = {};
+  for (const input of search.querySelectorAll('input')) query[input.name] = input.value;
+  const visible = filterAssets(inventory, statusFilter.value, query);
+  renderAssets(visible);
+  const container = document.querySelector('#rooms');
+  container.replaceChildren();
+  for (const [name, room] of groupRooms(visible)) {
+    const section = document.createElement('section');
+    const bar = document.createElement('meter');
+    bar.max = visible.length;
+    bar.value = room.count;
+    section.append(name + ' · ' + room.count + ' ', bar);
+    for (const [profile, count] of room.profiles) {
+      const line = document.createElement('p');
+      line.textContent = count + ' × ' + profile;
+      section.append(line);
+    }
+    container.append(section);
+  }
+}
+
+function describeChange({ fecha, antes, despues }) {
+  const date = new Date(fecha).toLocaleString('es-ES');
+  const changes = [];
+  for (const [key, value] of Object.entries(despues)) {
+    if (['id', 'usuario_id'].includes(key) || antes?.[key] === value) continue;
+    if (!antes && !value) continue;
+    changes.push(key + ': ' + (antes?.[key] ?? '—') + ' → ' + (value ?? '—'));
+  }
+  return date + (antes ? ' · Cambio' : ' · Alta') + '\n' + changes.join('\n');
+}
+
+async function showHistory(id) {
+  const dialog = document.querySelector('#history');
+  try {
+    const response = await fetch('/api/activos/' + id + '/historial');
+    if (!response.ok) throw new Error();
+    const rows = await response.json();
+    dialog.querySelector('pre').textContent = rows.map(describeChange).join('\n\n') || 'Sin cambios registrados.';
+    dialog.showModal();
+  } catch {
+    listFeedback.textContent = 'No se pudo consultar el historial.';
+  }
+}
+
+const reuse = document.querySelector('#reuse');
+function fillLocations() {
+  reuse.replaceChildren(new Option('Introducir a mano', ''));
+  const seen = new Set();
+  for (const asset of inventory) {
+    if (!asset.edificio || seen.has(roomName(asset))) continue;
+    seen.add(roomName(asset));
+    reuse.add(new Option(roomName(asset), asset.id));
+  }
+}
+
+reuse.addEventListener('change', () => {
+  const source = inventory.find(a => String(a.id) === reuse.value);
+  for (const field of ['edificio', 'planta', 'espacio']) {
+    assetForm.elements.namedItem(field).value = source?.[field] ?? '';
+  }
+  reuse.value = '';
 });
 loadAssets();

@@ -25,3 +25,9 @@ describe('filtro de equipos', () => {
     ]);
   });
 });
+it('combina criterios y separa configuraciones por RAM', () => {
+  const base = { edificio: 'A', planta: '1', espacio: 'Lab', sistema_operativo: 'Linux', estado: 'Activo' };
+  const pcs = [8, 16, 16].map(ram_gb => ({ ...base, ram_gb }));
+  expect(filterAssets(pcs, 'Activo', { hardware: '16', location: 'lab', os: 'linux' })).toHaveLength(2);
+  expect([...filterAssets.groupRooms(pcs).get('A / 1 / Lab').profiles.values()]).toEqual([1, 2]);
+});

@@ -143,3 +143,7 @@ También puedes ejecutar una sola E2E por su nombre, por ejemplo `npm run test:e
 ## Despliegue
 
 El despliegue en Render está pendiente, así que todavía no hay una URL pública. El procedimiento previsto es configurar `npm ci` como Build Command y `npm run db:init && npm start` como Start Command. Los pasos y las variables necesarias se describen en la [guía técnica](docs/tecnica.md#despliegue-previsto-en-render).
+
+## Asistente local
+
+Tras actualizar dependencias con `npm ci`, abre **Asistente de inventario**. Consulta los equipos de tu cuenta o un CSV UTF-8 de hasta 1 MB con cabeceras como `nombre,ram_gb,espacio,estado`. Usa «resumen», «aula 101», «menos de 16 GB», «buscar Firefox», «en mantenimiento» o «cómo trasladar». El asistente usa reglas locales y muestra hasta 20 nombres por consulta. Consulta la [propuesta para el profesor](docs/propuesta-profesor.md).

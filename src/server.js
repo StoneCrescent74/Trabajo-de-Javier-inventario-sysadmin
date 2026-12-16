@@ -23,6 +23,7 @@ if (isProduction) {
   app.set('trust proxy', 1);
 }
 
+app.get('/papaparse.js', (req, res) => res.sendFile(require.resolve('papaparse/papaparse.min.js')));
 app.use(express.static(publicDirectory));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());

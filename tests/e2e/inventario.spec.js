@@ -191,9 +191,25 @@ test('reutiliza una sala y compara dos perfiles', async ({ page }) => {
   await page.locator('#reuse').selectOption({ label: 'Sur / 1 / Lab' });
   await page.getByLabel('RAM (GB)').fill('32');
   await createAsset(page, 'Dos', '192.0.2.2');
-  await page.locator('summary').click();
+  await page.getByText('Distribución y comparación por aula o sala').click();
   await expect(page.locator('#rooms p')).toHaveCount(2);
   await page.getByLabel('Hardware o serie').fill('32');
   await expect(page.locator('#rooms p')).toHaveCount(1);
   await expect(page.locator('#asset-rows')).toContainText('Dos');
+});
+
+test('el asistente consulta un CSV local y permite descartarlo', async ({ page }) => {
+  await registerAndLogin(page, uniqueEmail('chat'));
+  await page.locator('#bot summary').click();
+  await page.locator('#csv-file').setInputFiles({
+    name: 'aula.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('nombre;ram_gb;software\nUno;8;"A | 1\nB | 2"\nDos;16;C | 1'),
+  });
+  await expect(page.locator('#source')).toContainText('aula.csv');
+  await page.locator('#question').fill('¿Cuáles tienen menos de 16 GB?');
+  await page.locator('#question').press('Enter');
+  await expect(page.locator('#messages')).toContainText('1 coincidencia. Uno');
+  await page.locator('#clear-chat').click();
+  await expect(page.locator('#messages')).toBeEmpty();
+  await expect(page.locator('#source')).toContainText('Inventario');
 });

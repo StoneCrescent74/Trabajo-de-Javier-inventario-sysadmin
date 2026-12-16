@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="/styles.css">
     <script src="/asset-filters.js" defer></script>
     <script src="/inventario.js" defer></script>
+    <script defer src="/papaparse.js"></script>
+    <script defer src="/asistente.js"></script>
   </head>
   <body>
     <main class="inventory-main">
@@ -17,6 +19,16 @@
         </form>
       </header>
 
+      <details id="bot">
+        <summary>Asistente de inventario · Consultar CSV</summary>
+        <p>Consulta tu inventario o abre un CSV local de hasta 1 MB con columna nombre. El archivo se queda en tu navegador.</p>
+        <label>Archivo CSV<input type="file" id="csv-file" accept=".csv"></label>
+        <button type="button" id="clear-chat">Borrar conversación y volver al inventario</button>
+        <p id="source">Fuente actual · Inventario</p>
+        <div role="log" id="messages"></div>
+        <form id="ask"><label>Pregunta al asistente<input required maxlength="200" placeholder="¿Cuáles tienen menos de 16 GB?" id="question"></label><button>Preguntar</button></form>
+        <p>Prueba «resumen», «buscar Firefox», «aula 101», «en mantenimiento» o «cómo trasladar».</p>
+      </details>
       <section class="inventory-tools" aria-labelledby="asset-form-title">
         <h2 id="asset-form-title">Añadir equipo</h2>
         <p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>

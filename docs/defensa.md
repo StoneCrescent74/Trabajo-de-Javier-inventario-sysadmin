@@ -43,3 +43,11 @@ El botón pide el inventario propio completo sin archivados. El SELECT conserva 
 5. `src/test-db-init.js` usa getDatabaseUrls para verificar destino y credenciales. createTestDatabase consulta pg_database y crea inventario_test solo si falta. main aplica el mismo esquema. `playwright.config.js` inicia Express en el puerto 3001 con esa base y Chromium.
 
 **¿Qué limitaciones defenderíais?** La captura es manual. Las ubicaciones se deducen de las fichas y no aparecen salas vacías. Un error ortográfico puede dividir un aula. El software es texto estructurado. Para gestionar licencias o renombrar aulas en bloque convendría separar ubicaciones, programas e instalaciones mediante claves externas. Para muchos miles de equipos trasladaríamos filtros y paginación al servidor. Las instantáneas ocupan espacio y un administrador de base de datos puede modificarlas. Dos ediciones simultáneas pueden sobrescribirse aunque ambas queden registradas.
+
+## Demostración adicional del asistente
+
+En el panel Asistente, preguntad «resumen» y luego «menos de 16 GB». Descargad el inventario, abrid el CSV desde el panel y buscad «buscar Firefox». Mostrad el nombre de la fuente y pulsad el botón para borrar la conversación. La consulta siguiente volverá a usar el inventario completo.
+
+En `public/asistente.js`, onchange lee el archivo con File.text y Papa Parse separa filas y columnas respetando comillas y saltos de línea. Express sirve la biblioteca desde una ruta fija. El archivo queda en memoria en el navegador. El formulario llama a answer, que reconoce patrones y filtra las filas. message presenta texto sin interpretar HTML. resetChat borra el diálogo y descarta el archivo.
+
+**¿Cómo evita inventar resultados?** Aplica reglas explícitas. El umbral de RAM solo cuenta valores positivos conocidos. Una consulta no reconocida devuelve ejemplos. Admite una consulta simple cada vez, sin combinar condiciones ni recordar preguntas anteriores. El CSV es de consulta y nunca escribe en PostgreSQL.

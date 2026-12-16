@@ -242,3 +242,6 @@ td.actions {
 dialog { max-width:min(90%, 45rem); }
 summary { cursor:pointer; font-weight:bold; }
 #asset-form fieldset { grid-column: 1 / -1; }
+#bot { margin:1rem 0; padding:1rem; border:1px solid #8796aa; border-radius:.6rem; }
+#messages { max-height:16rem; overflow:auto; overflow-wrap:anywhere; }
+#messages p { padding:.65rem; background:#edf6f1; color:#183e35; border-radius:.5rem; }

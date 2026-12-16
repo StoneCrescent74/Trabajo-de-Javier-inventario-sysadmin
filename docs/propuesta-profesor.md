@@ -12,6 +12,7 @@ Antes de una práctica de virtualización, el administrador necesita saber qué 
 2. Trasladar un PC de la 101 a la 102 y ampliar su RAM a 16 GB. Comprobar que conserva el mismo ID y que cambian los recuentos por aula.
 3. Abrir el historial y explicar cómo un disparador de PostgreSQL guarda los valores anteriores y nuevos en la misma transacción que la actualización.
 4. Mostrar cómo se valida la ficha y por qué otro usuario no puede modificarla aunque conozca el ID. Revisar la prueba automatizada que lo comprueba.
+5. Abrir un CSV en el asistente local y preguntar «menos de 16 GB». Explicar cómo interpreta el umbral, cuenta las coincidencias y descarta el archivo sin modificar la base.
 
 La recogida de datos es manual. Las salas se obtienen de las fichas de los equipos y la distribución se representa mediante barras. Podemos explicar estas decisiones y sus limitaciones siguiendo la [guía de defensa](defensa.md).
 

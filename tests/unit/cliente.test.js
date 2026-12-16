@@ -39,3 +39,22 @@ it('busca por nombre o IP aunque no haya ubicación', () => {
   }
   expect(filterAssets([pc], 'Todos', { identity: '192.0.2.8' })).toEqual([]);
 });
+
+import preparation from '../../public/preparacion.js';
+const { revision, evaluateAsset, reportCSV } = preparation;
+const verified = { estado:'Activo', verificado_en:new Date().toISOString(), ram_gb:16, software:'VirtualBox | 7.1' };
+const rules = { ram:16, program:'virtualbox', days:90 };
+it('evalúa el límite de RAM y el nombre completo del programa', () => {
+  expect(evaluateAsset(verified, rules).status).toBe('Cumple');
+  expect(evaluateAsset(verified, {...rules, program:'Virtual'}).status).toBe('No cumple');
+  expect(evaluateAsset({...verified, ram_gb:8}, rules).reason).toContain('RAM insuficiente');
+});
+it('separa desconocido, vencido y fallo comprobado', () => {
+  expect(evaluateAsset({...verified, software:null},rules).status).toBe('Faltan datos');
+  expect(evaluateAsset({...verified, verificado_en:null},rules).status).toBe('Faltan datos');
+  expect(evaluateAsset({...verified, ram_gb:null, estado:'Baja'},rules).status).toBe('No cumple');
+  expect(revision(verified,90,Date.parse(verified.verificado_en)+91*86400000)).toBe('Revisar');
+});
+it('protege fórmulas, comillas y caracteres españoles en el informe', () => {
+  expect(reportCSV([[' =1','A"ñ']])).toBe('\uFEFF"\' =1","A""ñ"');
+});

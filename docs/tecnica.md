@@ -69,7 +69,7 @@ La restricción `UNIQUE` sobre `email` también crea el índice único que impid
 | `usuario_id` | `INTEGER` | Obligatorio; clave foránea a `usuarios.id`, con `ON DELETE CASCADE`. |
 | `nombre` | `TEXT` | Obligatorio; la aplicación limita su longitud a 120 caracteres. |
 | `tipo` | `TEXT` | Obligatorio; `CHECK` permite `Servidor`, `PC`, `Portátil` o `Máquina virtual`. |
-| `direccion_ip` | `INET` | Obligatorio; la aplicación comprueba que sea una dirección IP válida. |
+| `direccion_ip` | `INET` | Opcional. Acepta IPv4 o IPv6. |
 | `sistema_operativo` | `TEXT` | Obligatorio; la aplicación limita su longitud a 120 caracteres. |
 | `estado` | `TEXT` | Obligatorio; `CHECK` permite `Activo`, `En mantenimiento` o `Baja`. |
 
@@ -133,19 +133,13 @@ Fuera de producción, `src/config.js` carga `.env` con dotenv. En producción la
 
 ## Exportación CSV
 
-El endpoint de exportación consulta solo los activos del usuario autenticado y los ordena por identificador descendente. El CSV empieza con las columnas `nombre`, `tipo`, `ip`, `sistema_operativo` y `estado`. Siguen marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad e id. PostgreSQL devuelve la IP sin máscara CIDR mediante `host(...)`. `csv-stringify` genera la cabecera y escapa valores que podrían interpretarse como fórmulas en una hoja de cálculo. La respuesta se envía como `text/csv; charset=utf-8` con el nombre `inventario.csv`.
+El endpoint de exportación consulta solo los activos del usuario autenticado y los ordena por identificador descendente. El CSV empieza con las columnas `nombre`, `tipo`, `ip`, `sistema_operativo` y `estado`. Siguen marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad, id, creado_en, modificado_en y verificado_en. PostgreSQL devuelve la IP sin máscara CIDR mediante `host(...)`. `csv-stringify` genera la cabecera y escapa valores que podrían interpretarse como fórmulas en una hoja de cálculo. La respuesta se envía como `text/csv; charset=utf-8` con el nombre `inventario.csv`.
 
 En el navegador, el botón de descarga solicita el endpoint, crea temporalmente un objeto Blob y descarga el archivo.
 
 ## Pruebas automatizadas
 
-El proyecto tiene **15 pruebas implementadas**:
-
-- **Cliente: 3 pruebas con Vitest.** Comprueban que `Todos` devuelve la lista completa, `Activo` solo devuelve activos y `En mantenimiento` devuelve los equipos de ese estado. Importan la función de producción `filterAssets`.
-- **Servidor: 4 pruebas con Vitest.** Comprueban IP válida, IP inválida, campo obligatorio vacío y estado no permitido. Importan la función de producción `validateAsset`.
-- **E2E: 8 pruebas independientes con Playwright y Chromium.** Comprueban registro, inicio y cierre de sesión, protección del inventario, creación y persistencia, edición del estado manteniendo la IP, eliminación, descarga y contenido del CSV, y aislamiento entre usuarios. En el aislamiento se comprueba que el otro usuario no ve los equipos y recibe `404` al intentar modificarlos o borrarlos.
-
-Las pruebas implementadas no significan que se ejecuten todas en cada cambio. En esta revisión se ejecutaron los tres comandos indicados: **3 pruebas de cliente, 4 de servidor y 8 E2E; las 15 pasaron correctamente**.
+La suite incluye 8 pruebas unitarias de cliente, 6 de servidor y 17 de navegador. Consulta la [guía de entrega](entrega.md) para los flujos de aceptación.
 
 `npm run test:e2e` ejecuta primero `src/test-db-init.js` y luego Playwright. El inicializador crea `inventario_test` si todavía no existe y crea las tablas que falten. No borra los datos de esa base en ejecuciones posteriores; las cuentas y activos de prueba pueden permanecer allí. La configuración de Playwright inicia otro servidor en `127.0.0.1:3001` con esa base.
 
@@ -217,3 +211,15 @@ Durante el desarrollo encontramos estos problemas:
 Tres columnas TEXT opcionales de activos, pais, region y localidad, amplían la dirección. El CSV las incluye entre espacio e id. La migración deja los valores anteriores sin asignar. El historial conserva las columnas nuevas desde la siguiente escritura.
 
 `src/geografia.js` agrupa las localidades por código de país en memoria al arrancar. GET /api/paises devuelve nombres en español y códigos. GET /api/paises/:codigo devuelve pares de localidad y región. Ambas rutas exigen sesión. `public/geografia.js` usa listas HTML nativas. loadPlaces descarta respuestas antiguas cuando cambia el país. suggestCities filtra por región y prefijo sin tildes y ofrece hasta 100 entradas. Cambiar país limpia región y ciudad. Cambiar región limpia la ciudad. El catálogo orienta la entrada, no valida domicilios. Datos de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://www.npmjs.com/package/cities.json), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se han seleccionado nombres, agrupado localidades y traducido regiones españolas.
+
+## Operaciones de la entrega final
+
+| Operación | Resultado |
+|---|---|
+| POST /api/activos/:id/verificar | Registra la revisión de un equipo propio sin archivar. |
+| GET /api/archivados | Lista los equipos archivados de la sesión. |
+| POST /api/activos/:id/restaurar | Recupera la ficha propia con el mismo identificador. |
+
+Las columnas creado_en, modificado_en y verificado_en son TIMESTAMPTZ. Para registros anteriores se recuperan las fechas disponibles en el historial. Las desconocidas quedan sin asignar. La IP admite NULL. Las descargas de inventario y preparación usan UTF-8 con BOM.
+
+Las escrituras exigen Origin del mismo sitio. En Render se utiliza RENDER_EXTERNAL_URL. En otra instalación detrás de un proxy hay que conservar el host y protocolo externos. El límite por dirección de origen es de 10 accesos fallidos y 40 registros por 15 minutos. Los contadores son por proceso y se reinician al reiniciar el servicio. Una misma salida a Internet puede agrupar a varios alumnos.

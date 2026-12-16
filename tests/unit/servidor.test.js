@@ -33,3 +33,9 @@ it('rechaza fichas incoherentes', () => {
     expect(validateAsset({ ...validAsset, ...data })).toBeNull();
   }
 });
+
+it('admite equipos sin IP y rechaza valores que no son texto', () => {
+  expect(validateAsset({...validAsset, direccion_ip:''})).toBeTruthy();
+  expect(validateAsset({...validAsset, direccion_ip:null})).toBeTruthy();
+  expect(validateAsset({...validAsset, direccion_ip:123})).toBeNull();
+});

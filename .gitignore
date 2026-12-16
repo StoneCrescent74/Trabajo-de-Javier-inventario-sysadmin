@@ -2,3 +2,7 @@
 node_modules/
 playwright-report/
 test-results/
+# Copias privadas
+*.dump
+*.dump.sha256
+equipo-*.json

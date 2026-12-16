@@ -1,5 +1,8 @@
 # Inventario SysAdmin · Informe para revisión externa
 
+> Revisión histórica anterior a la entrega. La [guía actual](entrega.md) sustituye las prioridades y limitaciones que ya se han resuelto.
+
+
 **Proyecto de cuatro estudiantes de ASIR.** El profesor consideró demasiado básica la primera versión, que permitía registrar servidores y máquinas virtuales con nombre, IP, sistema operativo y estado. Pidió mayor utilidad para un administrador real y una defensa que demuestre comprensión del código. Queremos conservar la sencillez y justificar cada decisión.
 
 [Aplicación de demostración](https://inventario-sysadmin-asir.onrender.com/) · [Código de la rama ampliacion-asir](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/ampliacion-asir) · [Guía técnica](tecnica.md) · [Guion de defensa](defensa.md)

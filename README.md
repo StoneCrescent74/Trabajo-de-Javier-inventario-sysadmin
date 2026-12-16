@@ -1,5 +1,7 @@
 # Inventario SysAdmin
 
+[Guía de uso, comprobaciones y recuperación de la entrega final](docs/entrega.md) · [Aplicación en Render](https://inventario-sysadmin-asir.onrender.com)
+
 [Resumen, autocrítica y preguntas para revisión externa](docs/revision.md)
 
 La ubicación ofrece sugerencias de país, región y localidad. Prueba España → Andalucía → Sevilla. Los tres campos son opcionales.
@@ -26,7 +28,7 @@ La aplicación permite mantener en un mismo lugar datos básicos de los equipos:
 - Filtrado de la lista por estado en el navegador.
 - Aislamiento de los equipos por usuario.
 - Exportación del inventario propio a `inventario.csv`.
-- Hay 15 pruebas implementadas: 3 unitarias de cliente, 4 de servidor y 8 E2E con Chromium.
+- Hay 31 pruebas implementadas: 8 unitarias de cliente, 6 de servidor y 17 E2E con Chromium.
 
 ## Arquitectura
 
@@ -136,7 +138,7 @@ npm run test:servidor
 npm run test:e2e
 ```
 
-Los comandos ejecutan, respectivamente, 3 pruebas de cliente, 4 de servidor y 8 E2E independientes. La suite E2E levanta la aplicación en el puerto `3001` y usa `inventario_test`. En esta revisión se ejecutaron los tres comandos: **pasaron las 15 pruebas**. Para abrir el informe HTML generado por Playwright:
+Los comandos ejecutan 8 pruebas de cliente, 6 de servidor y 17 de navegador. La suite E2E usa el puerto 3001 y la base inventario_test. Para abrir el informe HTML generado por Playwright, ejecuta el siguiente comando.
 
 ```bash
 npx playwright show-report

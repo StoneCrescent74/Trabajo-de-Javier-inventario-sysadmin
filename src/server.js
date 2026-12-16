@@ -26,6 +26,15 @@ if (isProduction) {
 
 app.get('/papaparse.js', (req, res) => res.sendFile(require.resolve('papaparse/papaparse.min.js')));
 app.use(express.static(publicDirectory));
+const { rateLimit } = require('express-rate-limit');
+app.use((req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const expected = process.env.RENDER_EXTERNAL_URL || req.protocol + '://' + req.get('host');
+  if (req.get('origin') !== expected || req.get('sec-fetch-site') === 'cross-site') {
+    return res.status(403).json({ error: 'Origen no autorizado. Recarga la página.' });
+  }
+  next();
+});
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(session({
@@ -50,7 +59,7 @@ app.get('/registro', (request, response) => {
   response.sendFile(path.join(publicDirectory, 'registro.html'));
 });
 
-app.post('/registro', async (request, response, next) => {
+app.post('/registro', rateLimit({ windowMs: 900000, limit: 40 }), async (request, response, next) => {
   const email = typeof request.body.email === 'string'
     ? request.body.email.trim().toLowerCase()
     : '';
@@ -84,7 +93,13 @@ app.get('/login', (request, response) => {
   response.sendFile(path.join(publicDirectory, 'login.html'));
 });
 
-app.post('/login', async (request, response, next) => {
+const loginLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.getHeader('location') === '/inventario',
+  message: 'Demasiados intentos. Espera 15 minutos.',
+});
+app.post('/login', loginLimit, async (request, response, next) => {
   const email = typeof request.body.email === 'string'
     ? request.body.email.trim().toLowerCase()
     : '';
@@ -116,6 +131,7 @@ app.post('/login', async (request, response, next) => {
 });
 
 function requireAuthentication(request, response, next) {
+  response.set('Cache-Control', 'private, no-store');
   if (!request.session.userId) {
     return response.redirect('/login');
   }
@@ -128,6 +144,7 @@ function parseAssetId(value) {
 }
 
 function escapeFormulaAfterWhitespace(value) {
+  if (value instanceof Date) return value.toISOString();
   return /^\s+[=+\-@＝＋－＠]/u.test(value) ? `'${value}` : value;
 }
 
@@ -146,7 +163,12 @@ app.get('/api/activos', requireAuthentication, async (request, response) => {
 
   const result = await pool.query(
     `SELECT id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado,
-            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad
+            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad,
+            COALESCE(creado_en, (SELECT fecha FROM historial h WHERE h.activo_id=activos.id
+              AND h.antes IS NULL ORDER BY h.id LIMIT 1)) AS creado_en,
+            COALESCE(modificado_en, (SELECT fecha FROM historial h WHERE h.activo_id=activos.id
+              AND (h.despues - 'verificado_en') IS DISTINCT FROM (h.antes - 'verificado_en')
+              ORDER BY h.id DESC LIMIT 1)) AS modificado_en, verificado_en
      FROM activos
      WHERE NOT archivado AND usuario_id = $1 AND ($2::text IS NULL OR estado = $2)
      ORDER BY id DESC`,
@@ -156,10 +178,15 @@ app.get('/api/activos', requireAuthentication, async (request, response) => {
 });
 
 app.get('/api/activos/exportar', requireAuthentication, async (request, response) => {
-  const columns = ['nombre', 'tipo', 'ip', 'sistema_operativo', 'estado', ...extraFields, 'id'];
+  const columns = ['nombre', 'tipo', 'ip', 'sistema_operativo', 'estado', ...extraFields, 'id', 'creado_en', 'modificado_en', 'verificado_en'];
   const result = await pool.query(
     `SELECT nombre, tipo, host(direccion_ip) AS ip, id, sistema_operativo, estado,
-            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad
+            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad,
+            COALESCE(creado_en, (SELECT fecha FROM historial h WHERE h.activo_id=activos.id
+              AND h.antes IS NULL ORDER BY h.id LIMIT 1)) AS creado_en,
+            COALESCE(modificado_en, (SELECT fecha FROM historial h WHERE h.activo_id=activos.id
+              AND (h.despues - 'verificado_en') IS DISTINCT FROM (h.antes - 'verificado_en')
+              ORDER BY h.id DESC LIMIT 1)) AS modificado_en, verificado_en
      FROM activos
      WHERE NOT archivado AND usuario_id = $1
      ORDER BY id DESC`,
@@ -169,7 +196,7 @@ app.get('/api/activos/exportar', requireAuthentication, async (request, response
     columns.map((column) => [column, escapeFormulaAfterWhitespace(asset[column])]),
   ));
   const csv = stringify(rows, {
-    header: true,
+    header: true, bom: true,
     columns,
     escape_formulas: true,
   });
@@ -197,7 +224,7 @@ app.post('/api/activos', requireAuthentication, async (request, response) => {
       request.session.userId,
       asset.nombre,
       asset.tipo,
-      asset.direccion_ip,
+      asset.direccion_ip || null,
       asset.sistema_operativo,
       asset.estado,
       ...extraFields.map(key => asset[key] ?? null),
@@ -239,7 +266,7 @@ app.put('/api/activos/:id', requireAuthentication, async (request, response) => 
     [
       asset.nombre,
       asset.tipo,
-      asset.direccion_ip,
+      asset.direccion_ip || null,
       asset.sistema_operativo,
       asset.estado,
       id,
@@ -264,6 +291,27 @@ app.get('/api/activos/:id/historial', requireAuthentication, async (request, res
   );
   return response.json(result.rows);
 });
+
+app.get('/api/archivados', requireAuthentication, async (req, res) => {
+  const result = await pool.query(
+    'SELECT id, nombre, serie FROM activos WHERE usuario_id=$1 AND archivado ORDER BY id DESC',
+    [req.session.userId]);
+  res.json(result.rows);
+});
+
+function changeAsset(sql) {
+  return async (req, res) => {
+    const id = parseAssetId(req.params.id);
+    if (!id) return res.sendStatus(400);
+    const result = await pool.query(sql, [id, req.session.userId]);
+    if (!result.rowCount) return res.status(404).json({ error: 'Equipo no disponible.' });
+    res.sendStatus(204);
+  };
+}
+app.post('/api/activos/:id/verificar', requireAuthentication, changeAsset(
+  'UPDATE activos SET verificado_en=clock_timestamp() WHERE id=$1 AND usuario_id=$2 AND NOT archivado'));
+app.post('/api/activos/:id/restaurar', requireAuthentication, changeAsset(
+  'UPDATE activos SET archivado=false WHERE id=$1 AND usuario_id=$2 AND archivado'));
 
 app.delete('/api/activos/:id', requireAuthentication, async (request, response) => {
   const id = parseAssetId(request.params.id);

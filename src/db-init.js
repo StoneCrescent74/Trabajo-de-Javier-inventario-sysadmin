@@ -32,7 +32,7 @@ async function initializeDatabase(databaseUrl = config.DATABASE_URL) {
         usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
         nombre TEXT NOT NULL,
         tipo TEXT NOT NULL CHECK (tipo IN ('Servidor', 'Máquina virtual')),
-        direccion_ip INET NOT NULL,
+        direccion_ip INET,
         sistema_operativo TEXT NOT NULL,
         estado TEXT NOT NULL CHECK (estado IN ('Activo', 'En mantenimiento', 'Baja'))
       )

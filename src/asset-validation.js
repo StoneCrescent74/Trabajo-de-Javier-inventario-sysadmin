@@ -47,7 +47,8 @@ function validateAsset(body) {
     !asset.nombre
     || asset.nombre.length > 120
     || !assetTypes.includes(asset.tipo)
-    || !isIP(asset.direccion_ip)
+    || (body.direccion_ip != null && typeof body.direccion_ip !== "string")
+    || (asset.direccion_ip && !isIP(asset.direccion_ip))
     || !asset.sistema_operativo
     || asset.sistema_operativo.length > 120
     || !assetStatuses.includes(asset.estado)

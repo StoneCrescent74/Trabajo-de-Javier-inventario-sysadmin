@@ -1,6 +1,10 @@
 ALTER TABLE activos DROP CONSTRAINT IF EXISTS activos_tipo_check;
 ALTER TABLE activos ADD CONSTRAINT activos_tipo_check
   CHECK (tipo IN ('Servidor','Máquina virtual','PC','Portátil')),
+  ALTER COLUMN direccion_ip DROP NOT NULL,
+  ADD COLUMN IF NOT EXISTS creado_en timestamptz,
+  ADD COLUMN IF NOT EXISTS modificado_en timestamptz,
+  ADD COLUMN IF NOT EXISTS verificado_en timestamptz,
   ADD COLUMN IF NOT EXISTS marca text,
   ADD COLUMN IF NOT EXISTS modelo text,
   ADD COLUMN IF NOT EXISTS serie text,
@@ -38,3 +42,18 @@ END $$;
 DROP TRIGGER IF EXISTS auditar ON activos;
 CREATE TRIGGER auditar AFTER INSERT OR UPDATE ON activos
 FOR EACH ROW EXECUTE FUNCTION registrar_cambio();
+
+ALTER TABLE activos ALTER COLUMN creado_en SET DEFAULT now(),
+  ALTER COLUMN modificado_en SET DEFAULT now();
+
+CREATE OR REPLACE FUNCTION fechar_edicion() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF (to_jsonb(OLD) - 'verificado_en') IS DISTINCT FROM (to_jsonb(NEW) - 'verificado_en') THEN
+    NEW.modificado_en := clock_timestamp();
+    NEW.verificado_en := NULL;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS fechar ON activos;
+CREATE TRIGGER fechar BEFORE UPDATE ON activos
+FOR EACH ROW EXECUTE FUNCTION fechar_edicion();

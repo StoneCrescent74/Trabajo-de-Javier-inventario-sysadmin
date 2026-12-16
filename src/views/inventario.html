@@ -7,9 +7,11 @@
     <link rel="stylesheet" href="/styles.css">
     <script src="/asset-filters.js" defer></script>
     <script defer src="/geografia.js"></script>
+    <script defer src="/preparacion.js"></script>
     <script src="/inventario.js" defer></script>
     <script defer src="/papaparse.js"></script>
     <script defer src="/asistente.js"></script>
+    <script defer src="/panel.js"></script>
   </head>
   <body>
     <main class="inventory-main">
@@ -20,6 +22,23 @@
         </form>
       </header>
 
+      <nav class="tabs"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#archivo">Archivo</a><a href="#bot">Asistente</a></nav>
+      <div id="metrics"></div>
+      <details id="informe">
+        <summary>Preparación por aula o ubicación</summary>
+        <p>Evalúa todo el destino, independientemente de los filtros. Solo los equipos activos con verificación vigente y requisitos acreditados pueden cumplir.</p>
+        <form id="criteria" class="details-grid">
+          <label>Destino<select id="scope"><option value="">Todos los lugares</option></select></label>
+          <label>RAM mínima en GB<input type="number" id="minimum" min="0" max="9999999" value="16" required></label>
+          <label>Programa exacto (opcional)<input id="program" maxlength="120" placeholder="VirtualBox"></label>
+          <label>Vigencia en días<input id="days" type="number" min="1" max="3650" value="90" required></label>
+        </form>
+        <p id="totals" role="status"></p>
+        <button id="save-report">Exportar informe CSV</button>
+        <div class="table-scroll"><table><thead><tr><th>Equipo</th><th>Destino</th><th>Resultado</th><th>Motivo</th></tr></thead><tbody id="results"></tbody></table></div>
+        <small>Un incumplimiento conocido tiene prioridad sobre los datos ausentes. La evaluación depende de lo registrado.</small>
+      </details>
+      <details id="archivo"><summary>Equipos archivados</summary><div id="archived"></div></details>
       <details id="bot">
         <summary>Asistente de inventario · Consultar CSV</summary>
         <p>Consulta tu inventario o abre un CSV local de hasta 1 MB con columna nombre. El archivo se queda en tu navegador.</p>
@@ -30,9 +49,65 @@
         <form id="ask"><label>Pregunta al asistente<input required maxlength="200" placeholder="¿Cuáles tienen menos de 16 GB?" id="question"></label><button>Preguntar</button></form>
         <p>Prueba «resumen», «buscar Firefox», «aula 101», «en mantenimiento» o «cómo trasladar».</p>
       </details>
-      <section class="inventory-tools" aria-labelledby="asset-form-title">
-        <h2 id="asset-form-title">Añadir equipo</h2>
+      <section class="asset-list" id="equipos" aria-labelledby="asset-list-title">
+        <div class="asset-list-header">
+          <h2 id="asset-list-title">Equipos</h2>
+          <label for="status-filter">Estado</label>
+          <select id="status-filter">
+            <option value="Todos">Todos</option>
+            <option value="Activo">Activo</option>
+            <option value="En mantenimiento">En mantenimiento</option>
+            <option value="Baja">Baja</option>
+          </select>
+          <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
+        </div>
+        <div class="details-grid" id="search">
+          <label>Nombre o IP<input name="identity"></label>
+          <label>Filtrar por lugar<input name="location"></label>
+          <label>Hardware o serie<input name="hardware"></label>
+          <label>SO<input name="os"></label>
+          <label>Programa o versión<input name="software"></label>
+        </div>
+        <div class="toolbar">
+          <label>Revisión a 90 días <select id="revision"><option value="">Todas</option><option>Pendientes</option><option>Sin verificar</option><option>Revisar</option><option>Vigente</option></select></label>
+          <button id="clear" class="secondary-button">Limpiar filtros</button><span id="matches" role="status"></span>
+        </div>
+        <p>El CSV incluye todos los equipos sin archivar.</p>
+        <details>
+          <summary>Distribución y comparación por ubicación</summary>
+          <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
+          <div id="rooms"></div>
+        </details>
+        <dialog id="history" aria-label="Detalle del equipo"><form method="dialog"><button>Cerrar</button></form><h2></h2><pre></pre></dialog>
+        <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Nombre</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Dirección IP</th>
+                <th scope="col">Sistema operativo</th>
+                <th scope="col">Estado</th>
+                <th>Ubicación y ficha</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="asset-rows">
+              <tr><td colspan="7">Cargando equipos...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <details open id="ficha" class="inventory-tools" aria-labelledby="asset-form-title">
+        <summary id="asset-form-title">Ficha de equipo</summary>
         <p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <details id="import">
+          <summary>Importar datos del equipo desde JSON</summary>
+          <p>Ejecuta el script en tu propio equipo. Elige el archivo y revisa los campos antes de guardar. La importación sustituye el borrador por un alta nueva.</p>
+          <a download href="/recolectar-linux.sh">Linux</a> · <a download href="/recolectar-windows.ps1">Windows</a>
+          <label>Archivo JSON<input type="file" id="json-file" accept=".json"></label>
+        </details>
         <form id="asset-form">
           <label for="nombre">Nombre</label>
           <input id="nombre" name="nombre" type="text" maxlength="120" required>
@@ -44,7 +119,7 @@
           </select>
 
           <label for="direccion_ip">Dirección IP</label>
-          <input id="direccion_ip" name="direccion_ip" type="text" inputmode="decimal" required>
+          <input id="direccion_ip" name="direccion_ip" type="text" placeholder="Opcional · IPv4 o IPv6">
 
           <label for="sistema_operativo">Sistema operativo</label>
           <input id="sistema_operativo" name="sistema_operativo" type="text" maxlength="120" required>
@@ -87,54 +162,8 @@
             <button id="cancel-edit" class="secondary-button" type="button" hidden>Cancelar edición</button>
           </div>
         </form>
-      </section>
+      </details>
 
-      <section class="asset-list" aria-labelledby="asset-list-title">
-        <div class="asset-list-header">
-          <h2 id="asset-list-title">Equipos</h2>
-          <label for="status-filter">Estado</label>
-          <select id="status-filter">
-            <option value="Todos">Todos</option>
-            <option value="Activo">Activo</option>
-            <option value="En mantenimiento">En mantenimiento</option>
-            <option value="Baja">Baja</option>
-          </select>
-          <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
-        </div>
-        <div class="details-grid" id="search">
-          <label>Nombre o IP<input name="identity"></label>
-          <label>Filtrar por lugar<input name="location"></label>
-          <label>Hardware o serie<input name="hardware"></label>
-          <label>SO<input name="os"></label>
-          <label>Programa o versión<input name="software"></label>
-        </div>
-        <p>El CSV incluye todos los equipos sin archivar.</p>
-        <details>
-          <summary>Distribución y comparación por ubicación</summary>
-          <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
-          <div id="rooms"></div>
-        </details>
-        <dialog id="history"><form method="dialog"><button>Cerrar</button></form><pre></pre></dialog>
-        <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Nombre</th>
-                <th scope="col">Tipo</th>
-                <th scope="col">Dirección IP</th>
-                <th scope="col">Sistema operativo</th>
-                <th scope="col">Estado</th>
-                <th>Ubicación y ficha</th>
-                <th scope="col">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="asset-rows">
-              <tr><td colspan="7">Cargando equipos...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
     </main>
   </body>
 </html>

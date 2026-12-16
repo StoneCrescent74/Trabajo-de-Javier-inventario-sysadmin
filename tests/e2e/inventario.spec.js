@@ -147,6 +147,10 @@ test('aísla los equipos entre usuarios y bloquea operaciones cruzadas', async (
     return [update.status, deletion.status];
   }, firstAssetId);
   expect(crossUserStatuses).toEqual([404, 404]);
+  for (const action of ['restaurar','verificar']) {
+    const response = await secondPage.request.post('/api/activos/' + firstAssetId + '/' + action, { headers:{Origin:new URL(secondPage.url()).origin} });
+    expect(response.status()).toBe(404);
+  }
 
   await secondPage.getByRole('button', { name: 'Cerrar sesión' }).click();
   await secondContext.close();
@@ -272,4 +276,68 @@ test('sugiere país, región y localidad, persiste y exporta la ubicación', asy
   expect(await csv.text()).toContain('España,Andalucía,Córdoba');
   await row.getByText('Historial').click();
   await expect(page.locator('dialog')).toContainText('localidad: Sevilla → Córdoba');
+});
+
+test('importación, verificación, preparación y recuperación', async ({page}) => {
+  await registerAndLogin(page, uniqueEmail('verificar'));
+  await page.locator('#import summary').click();
+  const upload = data => page.locator('#json-file').setInputFiles({
+    name:'equipo.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await upload({nombre:'Prueba', usuario_id:5});
+  await expect(page.locator('#form-feedback')).toContainText('no válido');
+  await upload({ nombre:'Mesa-4', sistema_operativo:'Linux', ram_gb:16, software:'VirtualBox | 7.1' });
+  await expect(page.locator('#nombre')).toHaveValue('Mesa-4');
+  await page.locator('[name=espacio]').fill('B201');
+  await page.locator('#submit-asset').click();
+  const row = page.locator('#asset-rows tr').filter({hasText:'Mesa-4'});
+  await expect(row).toContainText('Sin asignar');
+  await page.locator('#informe summary').click();
+  await page.locator('#scope').selectOption('B201');
+  await page.locator('#program').fill('VirtualBox');
+  await expect(page.locator('#results')).toContainText('Faltan datos');
+  page.on('dialog', d=>d.accept());
+  await row.getByText('Verificar',{exact:true}).click();
+  await expect(page.locator('#results')).toContainText('Cumple');
+  const download=page.waitForEvent('download');
+  await page.locator('#save-report').click();
+  expect(await readFile(await (await download).path(),'utf8')).toContain('"Mesa-4","B201","Cumple"');
+  await row.getByText('Ficha').click();
+  await expect(page.locator('#history')).toContainText('Vigente');
+  await page.locator('#history button').click();
+  await row.getByText('Editar').click();
+  await expect(page.locator('#submit-asset')).toHaveText('Guardar cambios');
+  await page.locator('[name=ram_gb]').fill('8');
+  await page.locator('#submit-asset').click();
+  await expect(row).toContainText('Sin verificar');
+  await expect(page.locator('#results')).toContainText('No cumple');
+  await row.getByText('Eliminar').click();
+  await expect(row).toHaveCount(0);
+  await page.locator('#archivo summary').click();
+  await page.getByText('Restaurar',{exact:true}).click();
+  await expect(row).toContainText('Mesa-4');
+  await row.getByText('Historial').click();
+  await expect(page.locator('#history')).toContainText('Verificación confirmada');
+});
+
+test('avisa de duplicados y exporta fórmulas como texto', async ({page}) => {
+  await registerAndLogin(page, uniqueEmail('formula'));
+  const first=await createAsset(page, '=1+2', '192.0.2.41');
+  await createAsset(page, '@dato', '192.0.2.41');
+  await expect(first).toContainText('IP duplicada');
+  const csv=await (await page.request.get('/api/activos/exportar')).body();
+  expect(csv.subarray(0,3).toString('hex')).toBe('efbbbf');
+  expect(csv.toString()).toContain("'=1+2");
+  expect(csv.toString()).toContain("'@dato");
+  await page.locator('#revision').selectOption('Vigente');
+  await expect(first).toHaveCount(0);
+  await page.locator('#clear').click();
+  await expect(first).toBeVisible();
+});
+
+test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {
+  const post=origin=>page.request.post('/login',{headers:{Origin:origin},form:{email:'nobody@example.test',password:'incorrecta'},maxRedirects:0});
+  expect((await post('https://otro.example')).status()).toBe(403);
+  for(let n=0;n<10;n++) expect((await post(baseURL)).status()).toBe(302);
+  expect((await post(baseURL)).status()).toBe(429);
 });

@@ -40,19 +40,27 @@ function renderAssets(assets) {
     return;
   }
 
+  const counts = new Map();
+  for (const a of inventory) {
+    if (a.direccion_ip) counts.set(a.direccion_ip, (counts.get(a.direccion_ip) || 0) + 1);
+  }
   for (const asset of assets) {
     const row = document.createElement('tr');
     row.dataset.id = asset.id;
     appendCell(row, asset.nombre);
     appendCell(row, asset.tipo);
-    appendCell(row, asset.direccion_ip);
+    appendCell(row, (asset.direccion_ip || 'Sin asignar') +
+      (counts.get(asset.direccion_ip) > 1 ? ' · IP duplicada' : ''));
     appendCell(row, asset.sistema_operativo);
-    appendCell(row, asset.estado);
+    appendCell(row, asset.estado + ' · ' + revision(asset));
+    row.cells[4].className = asset.estado === 'Activo' ? 'positive' : 'warning';
     appendCell(row, [roomName(asset), hardware(asset), asset.serie, asset.software].filter(Boolean).join('\n'));
 
     const actions = document.createElement('td');
     actions.className = 'actions';
     actions.append(
+      createActionButton('Ficha', 'detail'),
+      createActionButton('Verificar', 'verify'),
       createActionButton('Editar', 'edit'),
       createActionButton('Historial', 'history'),
       createActionButton('Eliminar', 'delete', 'delete-button'),
@@ -71,6 +79,7 @@ async function loadAssets() {
     if (!response.ok) throw new Error(result.error || 'No se pudieron cargar los equipos.');
     inventory = result;
     fillLocations();
+    updatePanel();
     refresh();
   } catch (error) {
     listFeedback.textContent = error.message;
@@ -105,6 +114,11 @@ assetForm.addEventListener('submit', async (event) => {
 
     resetAssetForm();
     await loadAssets();
+    if (!listFeedback.textContent) {
+      const duplicates = result.direccion_ip && inventory.filter(a => a.direccion_ip === result.direccion_ip).length > 1;
+      listFeedback.textContent = result.nombre + ' guardado.' + (duplicates ? ' Atención · IP duplicada.' : '');
+      document.querySelector('#equipos').scrollIntoView();
+    }
   } catch (error) {
     setFormMessage(error.message);
   }
@@ -117,6 +131,11 @@ assetRows.addEventListener('click', async (event) => {
   const row = button.closest('tr');
   const assetId = row.dataset.id;
 
+  if (button.dataset.action === 'detail') return detail(assetId);
+  if (button.dataset.action === 'verify') {
+    if (window.confirm('¿Has comprobado personalmente los datos de este equipo?')) await changeState(assetId, 'verificar');
+    return;
+  }
   if (button.dataset.action === 'history') return showHistory(assetId);
   if (button.dataset.action === 'edit') {
     const response = await fetch('/api/activos');
@@ -128,6 +147,7 @@ assetRows.addEventListener('click', async (event) => {
     const asset = assets.find((item) => String(item.id) === assetId);
     if (!asset) return;
 
+    document.querySelector('#ficha').open = true;
     editingAssetId = asset.id;
     for (const [field, value] of Object.entries(asset)) {
       const input = assetForm.elements.namedItem(field);
@@ -192,7 +212,10 @@ search.addEventListener('input', refresh);
 function refresh() {
   const query = {};
   for (const input of search.querySelectorAll('input')) query[input.name] = input.value;
-  const visible = filterAssets(inventory, statusFilter.value, query);
+  const check = document.querySelector('#revision').value;
+  const visible = filterAssets(inventory, statusFilter.value, query).filter(a =>
+    !check || (check === 'Pendientes' ? revision(a) !== 'Vigente' : revision(a) === check));
+  document.querySelector('#matches').textContent = visible.length + ' de ' + inventory.length;
   renderAssets(visible);
   const container = document.querySelector('#rooms');
   container.replaceChildren();
@@ -215,8 +238,9 @@ function describeChange({ fecha, antes, despues }) {
   const date = new Date(fecha).toLocaleString('es-ES');
   const changes = [];
   for (const [key, value] of Object.entries(despues)) {
-    if (['id', 'usuario_id'].includes(key) || antes?.[key] === value) continue;
+    if (['id', 'usuario_id', 'modificado_en', 'creado_en'].includes(key) || antes?.[key] === value) continue;
     if (!antes && !value) continue;
+    if (key === 'verificado_en') { changes.push(value ? '✓ Verificación confirmada' : 'Requiere nueva verificación'); continue; }
     changes.push(key + ': ' + (antes?.[key] ?? '—') + ' → ' + (value ?? '—'));
   }
   return date + (antes ? ' · Cambio' : ' · Alta') + '\n' + changes.join('\n');
@@ -228,6 +252,7 @@ async function showHistory(id) {
     const response = await fetch('/api/activos/' + id + '/historial');
     if (!response.ok) throw new Error();
     const rows = await response.json();
+    dialog.querySelector('h2').textContent = 'Historial · ' + inventory.find(a => a.id === Number(id)).nombre;
     dialog.querySelector('pre').textContent = rows.map(describeChange).join('\n\n') || 'Sin cambios registrados.';
     dialog.showModal();
   } catch {
@@ -263,4 +288,3 @@ document.querySelector("#clear-location").onclick = () => {
   loadPlaces();
   assetForm.elements.namedItem("pais").focus();
 };
-loadAssets();

@@ -236,10 +236,12 @@ async function showHistory(id) {
 
 const reuse = document.querySelector('#reuse');
 function fillLocations() {
-  reuse.replaceChildren(new Option('Introducir a mano', ''));
+  const sites = new Set(inventory.map(a => a.edificio).filter(Boolean));
+  document.querySelector("#sites").replaceChildren(...Array.from(sites, site => new Option(site, site)));
+  reuse.replaceChildren(new Option('Copiar una ubicación guardada…', ''));
   const seen = new Set();
   for (const asset of inventory) {
-    if (!asset.edificio || seen.has(roomName(asset))) continue;
+    if (!(asset.edificio || asset.planta || asset.espacio) || seen.has(roomName(asset))) continue;
     seen.add(roomName(asset));
     reuse.add(new Option(roomName(asset), asset.id));
   }
@@ -252,4 +254,10 @@ reuse.addEventListener('change', () => {
   }
   reuse.value = '';
 });
+document.querySelector("#clear-location").onclick = () => {
+  for (const key of ["edificio", "planta", "espacio"]) {
+    assetForm.elements.namedItem(key).value = "";
+  }
+  assetForm.elements.namedItem("edificio").focus();
+};
 loadAssets();

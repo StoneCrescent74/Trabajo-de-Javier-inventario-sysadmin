@@ -206,7 +206,7 @@ Durante el desarrollo encontramos estos problemas:
 | activos | marca, modelo, serie, procesador, gpu, almacenamiento | TEXT opcional. Almacenamiento admite varios discos con capacidad y tecnología. |
 | activos | ram_gb | INTEGER positivo opcional |
 | activos | software | TEXT opcional con pares de programa y versión ordenados |
-| activos | edificio, planta, espacio | TEXT opcional. La aplicación exige los tres o ninguno al usar el formulario. |
+| activos | edificio, planta, espacio | TEXT opcional. Cada campo es independiente. |
 | activos | archivado | BOOLEAN obligatorio, inicialmente falso |
 | historial | id, activo_id | BIGSERIAL PK e INTEGER FK a activos.id |
 | historial | fecha | TIMESTAMPTZ del servidor |

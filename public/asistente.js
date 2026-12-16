@@ -20,7 +20,7 @@ function answer(question, rows) {
     field = 'estado';
     result = rows.filter(a => String(a.estado).toLowerCase() === 'en mantenimiento');
   } else if (['resumen', 'cuántos equipos hay', 'cuantos equipos hay'].includes(q)) {
-    const rooms = new Set(rows.filter(a => a.espacio).map(a => JSON.stringify([a.edificio, a.planta, a.espacio])));
+    const rooms = new Set(rows.filter(a => a.edificio || a.planta || a.espacio).map(a => JSON.stringify([a.edificio, a.planta, a.espacio])));
     return rows.length + ' equipos · ' + rooms.size + ' espacios identificados.';
   } else {
     return 'No reconozco esa consulta. Prueba «buscar Linux», «aula 101», «resumen» o «menos de 16 GB».';

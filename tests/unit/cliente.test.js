@@ -31,3 +31,11 @@ it('combina criterios y separa configuraciones por RAM', () => {
   expect(filterAssets(pcs, 'Activo', { hardware: '16', location: 'lab', os: 'linux' })).toHaveLength(2);
   expect([...filterAssets.groupRooms(pcs).get('A / 1 / Lab').profiles.values()]).toEqual([1, 2]);
 });
+
+it('busca por nombre o IP aunque no haya ubicación', () => {
+  const pc = { nombre: 'Oficina', direccion_ip: '192.0.2.7' };
+  for (const identity of ['oficina', '192.0.2.7']) {
+    expect(filterAssets([pc], 'Todos', { identity })).toEqual([pc]);
+  }
+  expect(filterAssets([pc], 'Todos', { identity: '192.0.2.8' })).toEqual([]);
+});

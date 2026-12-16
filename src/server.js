@@ -178,7 +178,7 @@ app.get('/api/activos/exportar', requireAuthentication, async (request, response
 app.post('/api/activos', requireAuthentication, async (request, response) => {
   const asset = validateAsset(request.body);
   if (!asset) {
-    return response.status(400).json({ error: 'Comprueba la IP, la RAM (entero positivo), la ubicación completa y el formato programa | versión.' });
+    return response.status(400).json({ error: 'Comprueba la IP, la RAM (entero positivo) y el formato programa | versión.' });
   }
 
   const result = await pool.query(
@@ -207,7 +207,7 @@ app.put('/api/activos/:id', requireAuthentication, async (request, response) => 
     return response.status(400).json({ error: 'El identificador no es válido.' });
   }
   if (!asset) {
-    return response.status(400).json({ error: 'Comprueba la IP, la RAM (entero positivo), la ubicación completa y el formato programa | versión.' });
+    return response.status(400).json({ error: 'Comprueba la IP, la RAM (entero positivo) y el formato programa | versión.' });
   }
 
   const result = await pool.query(

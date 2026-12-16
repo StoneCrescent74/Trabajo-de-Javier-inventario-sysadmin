@@ -29,7 +29,7 @@ describe('validación de equipos del servidor', () => {
   });
 });
 it('rechaza fichas incoherentes', () => {
-  for (const data of [{ ram_gb: -2 }, { edificio: 'A' }, { software: 'Sin versión' }]) {
+  for (const data of [{ ram_gb: -2 }, { edificio: 32 }, { software: 'Sin versión' }]) {
     expect(validateAsset({ ...validAsset, ...data })).toBeNull();
   }
 });

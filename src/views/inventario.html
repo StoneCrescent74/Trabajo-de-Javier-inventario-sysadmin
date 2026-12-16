@@ -57,10 +57,12 @@
 
           <fieldset class="details-grid">
             <legend>Ubicación y configuración</legend>
-            <label>Reutilizar ubicación<select id="reuse"><option value="">Introducir a mano</option></select></label>
-            <label>Edificio<input name="edificio" maxlength="120"></label>
-            <label>Planta<input name="planta" maxlength="120"></label>
-            <label>Aula o sala<input name="espacio" maxlength="120"></label>
+            <label>Ubicación o edificio (opcional)<input name="edificio" list="sites" maxlength="120" placeholder="Casa, oficina, centro de datos…"></label>
+            <datalist id="sites"></datalist>
+            <label>Planta (opcional)<input name="planta" maxlength="120" placeholder="Ej. 2"></label>
+            <label>Aula o sala (opcional)<input name="espacio" maxlength="120" placeholder="Ej. Laboratorio"></label>
+            <label>Reutilizar ubicación<select id="reuse"><option value="">Copiar una ubicación guardada…</option></select></label>
+            <button type="button" class="secondary-button" id="clear-location">Vaciar ubicación</button>
             <label>Marca<input name="marca" maxlength="120"></label>
             <label>Modelo<input name="modelo" maxlength="120"></label>
             <label>Número de serie<input name="serie" maxlength="120"></label>
@@ -92,14 +94,15 @@
           <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
         </div>
         <div class="details-grid" id="search">
-          <label>Ubicación<input name="location"></label>
+          <label>Nombre o IP<input name="identity"></label>
+          <label>Filtrar por lugar<input name="location"></label>
           <label>Hardware o serie<input name="hardware"></label>
           <label>SO<input name="os"></label>
           <label>Programa o versión<input name="software"></label>
         </div>
         <p>El CSV incluye todos los equipos sin archivar.</p>
         <details>
-          <summary>Distribución y comparación por aula o sala</summary>
+          <summary>Distribución y comparación por ubicación</summary>
           <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
           <div id="rooms"></div>
         </details>

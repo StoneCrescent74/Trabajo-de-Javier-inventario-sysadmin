@@ -26,8 +26,7 @@ function validateDetails(body, asset) {
     })) return false;
     asset.software = lines.map(line => line.split('|').map(v => v.trim()).join(' | ')).sort().join('\n');
   }
-  const location = ['edificio', 'planta', 'espacio'];
-  return !location.some(k => asset[k]) || location.every(k => asset[k]);
+  return true;
 }
 
 function validateAsset(body) {

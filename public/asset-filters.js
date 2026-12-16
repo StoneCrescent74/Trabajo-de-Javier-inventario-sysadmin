@@ -1,5 +1,5 @@
 function roomName(a) {
-  return a.edificio ? [a.edificio, a.planta, a.espacio].join(' / ') : 'Sin ubicación';
+  return [a.edificio, a.planta, a.espacio].filter(Boolean).join(" / ") || "Sin ubicación";
 }
 
 function hardware(a) {
@@ -14,6 +14,7 @@ function matches(value, query) {
 function filterAssets(assets, status, query = {}) {
   return assets.filter(a =>
     (status === 'Todos' || a.estado === status)
+    && matches([a.nombre, a.direccion_ip].join(" "), query.identity)
     && matches(roomName(a), query.location)
     && matches([hardware(a), a.serie].join(' '), query.hardware)
     && matches(a.sistema_operativo, query.os)

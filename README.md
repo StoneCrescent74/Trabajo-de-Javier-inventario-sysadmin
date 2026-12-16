@@ -4,7 +4,7 @@
 
 Consulta la [guía de defensa para cuatro estudiantes](docs/defensa.md) y el [esquema técnico](docs/tecnica.md). En instalaciones existentes, guarda una copia de seguridad, detén la aplicación, comprueba DATABASE_URL y ejecuta `npm run db:init` antes de `npm start`. La migración conserva los registros y requiere permiso para alterar tablas y crear funciones. No reconstruye cambios anteriores.
 
-Introduce edificio, planta y aula o sala juntos. En software escribe una instalación por línea, por ejemplo `LibreOffice | 24.8`. Para trasladar un equipo usa **Editar** y cambia el destino. **Historial** muestra los cambios. **Eliminar** archiva la ficha y la oculta. Para conservarla visible utiliza el estado **Baja**.
+La ubicación, planta y sala se pueden rellenar por separado o dejar en blanco. Escribe directamente en Ubicación o edificio o copia una ubicación existente. En software escribe una instalación por línea, por ejemplo `LibreOffice | 24.8`. Para trasladar un equipo usa **Editar** y cambia el destino. **Historial** muestra los cambios. **Eliminar** archiva la ficha y la oculta. Para conservarla visible utiliza el estado **Baja**.
 
 ## Descripción
 
@@ -147,3 +147,11 @@ El despliegue en Render está pendiente, así que todavía no hay una URL públi
 ## Asistente local
 
 Tras actualizar dependencias con `npm ci`, abre **Asistente de inventario**. Consulta los equipos de tu cuenta o un CSV UTF-8 de hasta 1 MB con cabeceras como `nombre,ram_gb,espacio,estado`. Usa «resumen», «aula 101», «menos de 16 GB», «buscar Firefox», «en mantenimiento» o «cómo trasladar». El asistente usa reglas locales y muestra hasta 20 nombres por consulta. Consulta la [propuesta para el profesor](docs/propuesta-profesor.md).
+
+## Demostración en Render
+
+[Configurar la demo desde ampliacion-asir](https://render.com/deploy?repo=https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/ampliacion-asir)
+
+Revisa que ambos recursos indiquen Free antes de confirmar. El archivo render.yaml enlaza Express con una base PostgreSQL nueva en Frankfurt, genera la clave de sesión y deshabilita el acceso externo a la base. El inicio aplica el esquema. La comprobación de salud usa /login. Las actualizaciones del servicio se despliegan manualmente.
+
+Cuando el servicio esté Live, abre su URL HTTPS, crea una cuenta de prueba y usa datos ficticios. El registro es público y cada cuenta tiene un inventario independiente. Prueba a buscar por nombre o IP y a guardar una oficina sin aula. La demo no copia los datos locales. [La base gratuita caduca a los 30 días](https://render.com/docs/free). El CSV exporta fichas, sin cuentas ni historial.

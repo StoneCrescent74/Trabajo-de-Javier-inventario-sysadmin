@@ -163,7 +163,7 @@ test('traslado y ampliación con el mismo identificador', async ({ page }) => {
   await registerAndLogin(page, uniqueEmail('aula'));
   await page.getByLabel('Edificio').fill('Norte');
   await page.getByLabel('Planta').fill('0');
-  await page.getByLabel('Aula o sala', { exact: true }).fill('101');
+  await page.getByLabel('Aula o sala').fill('101');
   await page.getByLabel('RAM (GB)').fill('8');
   await page.locator('textarea').fill('Firefox | 128');
   const row = await createAsset(page, 'PC01', '192.0.2.42');
@@ -191,7 +191,7 @@ test('reutiliza una sala y compara dos perfiles', async ({ page }) => {
   await page.locator('#reuse').selectOption({ label: 'Sur / 1 / Lab' });
   await page.getByLabel('RAM (GB)').fill('32');
   await createAsset(page, 'Dos', '192.0.2.2');
-  await page.getByText('Distribución y comparación por aula o sala').click();
+  await page.getByText('Distribución y comparación por ubicación').click();
   await expect(page.locator('#rooms p')).toHaveCount(2);
   await page.getByLabel('Hardware o serie').fill('32');
   await expect(page.locator('#rooms p')).toHaveCount(1);
@@ -212,4 +212,23 @@ test('el asistente consulta un CSV local y permite descartarlo', async ({ page }
   await page.locator('#clear-chat').click();
   await expect(page.locator('#messages')).toBeEmpty();
   await expect(page.locator('#source')).toContainText('Inventario');
+});
+
+test('permite escribir solo la ubicación, copiarla y dejarla vacía', async ({ page }) => {
+  await registerAndLogin(page, uniqueEmail('oficina'));
+  await page.locator('[name=edificio]').fill('Oficina central');
+  const row = await createAsset(page, 'Equipo A', '192.0.2.5');
+  await expect(row).toContainText('Oficina central');
+  await page.locator('#reuse').selectOption({ label: 'Oficina central' });
+  await expect(page.locator('[name=edificio]')).toHaveValue('Oficina central');
+  await page.locator('#clear-location').click();
+  const second = await createAsset(page, 'Equipo B', '192.0.2.6');
+  await expect(second).toContainText('Sin ubicación');
+  await second.getByText('Editar').click();
+  await expect(page.locator('#nombre')).toHaveValue('Equipo B');
+  await page.locator('[name=espacio]').fill('Taller');
+  await page.getByText('Guardar cambios').click();
+  await expect(second).toContainText('Taller');
+  await page.locator('[name=location]').fill('Taller');
+  await expect(row).toHaveCount(0);
 });

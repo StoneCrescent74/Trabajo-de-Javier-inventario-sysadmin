@@ -133,6 +133,7 @@ assetRows.addEventListener('click', async (event) => {
       const input = assetForm.elements.namedItem(field);
       if (input) input.value = value;
     }
+    loadPlaces();
     submitButton.textContent = 'Guardar cambios';
     cancelEditButton.hidden = false;
     setFormMessage(`Editando ${asset.nombre}.`);
@@ -241,7 +242,7 @@ function fillLocations() {
   reuse.replaceChildren(new Option('Elegir destino…', ''));
   const seen = new Set();
   for (const asset of inventory) {
-    if (!(asset.edificio || asset.planta || asset.espacio) || seen.has(roomName(asset))) continue;
+    if (!locationFields.some(key => asset[key]) || seen.has(roomName(asset))) continue;
     seen.add(roomName(asset));
     reuse.add(new Option(roomName(asset), asset.id));
   }
@@ -249,15 +250,17 @@ function fillLocations() {
 
 reuse.addEventListener('change', () => {
   const source = inventory.find(a => String(a.id) === reuse.value);
-  for (const field of ['edificio', 'planta', 'espacio']) {
+  for (const field of locationFields) {
     assetForm.elements.namedItem(field).value = source?.[field] ?? '';
   }
+  loadPlaces();
   reuse.value = '';
 });
 document.querySelector("#clear-location").onclick = () => {
-  for (const key of ["edificio", "planta", "espacio"]) {
+  for (const key of locationFields) {
     assetForm.elements.namedItem(key).value = "";
   }
-  assetForm.elements.namedItem("edificio").focus();
+  loadPlaces();
+  assetForm.elements.namedItem("pais").focus();
 };
 loadAssets();

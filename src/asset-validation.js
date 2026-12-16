@@ -6,6 +6,7 @@ const assetStatuses = ['Activo', 'En mantenimiento', 'Baja'];
 const extraFields = [
   'marca', 'modelo', 'serie', 'procesador', 'ram_gb', 'gpu',
   'almacenamiento', 'software', 'edificio', 'planta', 'espacio',
+  'pais', 'region', 'localidad',
 ];
 
 function validateDetails(body, asset) {

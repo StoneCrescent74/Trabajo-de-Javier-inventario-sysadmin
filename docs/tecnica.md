@@ -133,7 +133,7 @@ Fuera de producción, `src/config.js` carga `.env` con dotenv. En producción la
 
 ## Exportación CSV
 
-El endpoint de exportación consulta solo los activos del usuario autenticado y los ordena por identificador descendente. El CSV empieza con las columnas `nombre`, `tipo`, `ip`, `sistema_operativo` y `estado`. Siguen marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio e id. PostgreSQL devuelve la IP sin máscara CIDR mediante `host(...)`. `csv-stringify` genera la cabecera y escapa valores que podrían interpretarse como fórmulas en una hoja de cálculo. La respuesta se envía como `text/csv; charset=utf-8` con el nombre `inventario.csv`.
+El endpoint de exportación consulta solo los activos del usuario autenticado y los ordena por identificador descendente. El CSV empieza con las columnas `nombre`, `tipo`, `ip`, `sistema_operativo` y `estado`. Siguen marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad e id. PostgreSQL devuelve la IP sin máscara CIDR mediante `host(...)`. `csv-stringify` genera la cabecera y escapa valores que podrían interpretarse como fórmulas en una hoja de cálculo. La respuesta se envía como `text/csv; charset=utf-8` con el nombre `inventario.csv`.
 
 En el navegador, el botón de descarga solicita el endpoint, crea temporalmente un objeto Blob y descarga el archivo.
 
@@ -211,3 +211,9 @@ Durante el desarrollo encontramos estos problemas:
 | historial | id, activo_id | BIGSERIAL PK e INTEGER FK a activos.id |
 | historial | fecha | TIMESTAMPTZ del servidor |
 | historial | antes, despues | JSONB con la fila completa. Solo antes admite NULL. |
+
+## Autocompletado geográfico
+
+Tres columnas TEXT opcionales de activos, pais, region y localidad, amplían la dirección. El CSV las incluye entre espacio e id. La migración deja los valores anteriores sin asignar. El historial conserva las columnas nuevas desde la siguiente escritura.
+
+`src/geografia.js` agrupa las localidades por código de país en memoria al arrancar. GET /api/paises devuelve nombres en español y códigos. GET /api/paises/:codigo devuelve pares de localidad y región. Ambas rutas exigen sesión. `public/geografia.js` usa listas HTML nativas. loadPlaces descarta respuestas antiguas cuando cambia el país. suggestCities filtra por región y prefijo sin tildes y ofrece hasta 100 entradas. Cambiar país limpia región y ciudad. Cambiar región limpia la ciudad. El catálogo orienta la entrada, no valida domicilios. Datos de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://www.npmjs.com/package/cities.json), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se han seleccionado nombres, agrupado localidades y traducido regiones españolas.

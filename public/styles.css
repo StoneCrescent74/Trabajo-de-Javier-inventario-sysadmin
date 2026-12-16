@@ -262,3 +262,4 @@ summary { cursor:pointer; font-weight:bold; }
 body { grid-template-columns: minmax(0, 1fr); }
 .inventory-main, #asset-form, #asset-form > *, #ask > *, #bot input { min-width: 0; max-width: 100%; }
 #bot { overflow-wrap: anywhere; }
+.geo-note { grid-column: 1 / -1; line-height: 1.6; }

@@ -1,5 +1,6 @@
+const locationFields = ["pais", "region", "localidad", "edificio", "planta", "espacio"];
 function roomName(a) {
-  return [a.edificio, a.planta, a.espacio].filter(Boolean).join(" / ") || "Sin ubicación";
+  return locationFields.map(field => a[field]).filter(Boolean).join(" / ") || "Sin ubicación";
 }
 
 function hardware(a) {

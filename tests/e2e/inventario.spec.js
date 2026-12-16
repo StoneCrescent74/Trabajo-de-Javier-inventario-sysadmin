@@ -244,3 +244,32 @@ test('el selector de ubicación respeta su columna en escritorio y móvil', asyn
     expect(select.x + select.width <= button.x || select.y + select.height <= button.y).toBe(true);
   }
 });
+
+test('sugiere país, región y localidad, persiste y exporta la ubicación', async ({page}) => {
+  await registerAndLogin(page, uniqueEmail('geo'));
+  const country = page.locator('[name=pais]');
+  await country.fill('E');
+  await expect(page.locator('#paises option[value="España"]')).toHaveCount(1);
+  await country.fill('España');
+  await expect(page.locator('#regiones option[value="Andalucía"]')).toHaveCount(1);
+  await page.locator('[name=region]').fill('Andalucía');
+  await page.locator('[name=localidad]').fill('Sev');
+  await expect(page.locator('#localidades option[value="Sevilla"]')).toHaveCount(1);
+  await page.locator('[name=localidad]').fill('Sevilla');
+  const row = await createAsset(page, 'PC-SUR', '192.0.2.77');
+  await page.reload();
+  await expect(row).toContainText('España / Andalucía / Sevilla');
+  await page.locator('#reuse').selectOption({label:'España / Andalucía / Sevilla'});
+  await expect(country).toHaveValue('España');
+  await country.fill('Portugal');
+  await expect(page.locator('[name=localidad]')).toHaveValue('');
+  await row.getByText('Editar').click();
+  await expect(country).toHaveValue('España');
+  await page.locator('[name=localidad]').fill('Córdoba');
+  await page.getByText('Guardar cambios').click();
+  await expect(row).toContainText('Córdoba');
+  const csv = await page.request.get('/api/activos/exportar');
+  expect(await csv.text()).toContain('España,Andalucía,Córdoba');
+  await row.getByText('Historial').click();
+  await expect(page.locator('dialog')).toContainText('localidad: Sevilla → Córdoba');
+});

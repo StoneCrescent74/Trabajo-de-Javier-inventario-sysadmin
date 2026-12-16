@@ -1,5 +1,9 @@
 # Inventario SysAdmin
 
+[Resumen, autocrítica y preguntas para revisión externa](docs/revision.md)
+
+La ubicación ofrece sugerencias de país, región y localidad. Prueba España → Andalucía → Sevilla. Los tres campos son opcionales.
+
 ## Ampliación para aulas
 
 Consulta la [guía de defensa para cuatro estudiantes](docs/defensa.md) y el [esquema técnico](docs/tecnica.md). En instalaciones existentes, guarda una copia de seguridad, detén la aplicación, comprueba DATABASE_URL y ejecuta `npm run db:init` antes de `npm start`. La migración conserva los registros y requiere permiso para alterar tablas y crear funciones. No reconstruye cambios anteriores.

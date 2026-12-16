@@ -8,6 +8,7 @@ const { Pool } = require('pg');
 const config = require('./config');
 
 const app = express();
+const { countries, catalog } = require('./geografia');
 const publicDirectory = path.join(__dirname, '..', 'public');
 const sessionCookieName = 'inventario.sid';
 const isProduction = config.NODE_ENV === 'production';
@@ -130,6 +131,11 @@ function escapeFormulaAfterWhitespace(value) {
   return /^\s+[=+\-@＝＋－＠]/u.test(value) ? `'${value}` : value;
 }
 
+app.get('/api/paises', requireAuthentication, (req, res) => res.json(countries));
+app.get('/api/paises/:codigo', requireAuthentication, (req, res) => {
+  res.json(catalog.get(req.params.codigo) || []);
+});
+
 app.get('/api/activos', requireAuthentication, async (request, response) => {
   const requestedStatus = request.query.estado;
   const estado = requestedStatus && requestedStatus !== 'Todos' ? requestedStatus : null;
@@ -140,7 +146,7 @@ app.get('/api/activos', requireAuthentication, async (request, response) => {
 
   const result = await pool.query(
     `SELECT id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado,
-            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio
+            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad
      FROM activos
      WHERE NOT archivado AND usuario_id = $1 AND ($2::text IS NULL OR estado = $2)
      ORDER BY id DESC`,
@@ -153,7 +159,7 @@ app.get('/api/activos/exportar', requireAuthentication, async (request, response
   const columns = ['nombre', 'tipo', 'ip', 'sistema_operativo', 'estado', ...extraFields, 'id'];
   const result = await pool.query(
     `SELECT nombre, tipo, host(direccion_ip) AS ip, id, sistema_operativo, estado,
-            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio
+            marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad
      FROM activos
      WHERE NOT archivado AND usuario_id = $1
      ORDER BY id DESC`,
@@ -183,10 +189,10 @@ app.post('/api/activos', requireAuthentication, async (request, response) => {
 
   const result = await pool.query(
     `INSERT INTO activos (usuario_id, nombre, tipo, direccion_ip, sistema_operativo, estado,
-       marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio)
-     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, '')::integer, NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''), NULLIF($15, ''), NULLIF($16, ''), NULLIF($17, ''))
+       marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad)
+     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, '')::integer, NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''), NULLIF($15, ''), NULLIF($16, ''), NULLIF($17, ''), NULLIF($18, ''), NULLIF($19, ''), NULLIF($20, ''))
     RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado,
-      marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio`,
+      marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad`,
     [
       request.session.userId,
       asset.nombre,
@@ -223,10 +229,13 @@ app.put('/api/activos/:id', requireAuthentication, async (request, response) => 
          software = CASE WHEN $15::text IS NULL THEN software ELSE NULLIF($15, '') END,
          edificio = CASE WHEN $16::text IS NULL THEN edificio ELSE NULLIF($16, '') END,
          planta = CASE WHEN $17::text IS NULL THEN planta ELSE NULLIF($17, '') END,
-         espacio = CASE WHEN $18::text IS NULL THEN espacio ELSE NULLIF($18, '') END
+         espacio = CASE WHEN $18::text IS NULL THEN espacio ELSE NULLIF($18, '') END,
+         pais = CASE WHEN $19::text IS NULL THEN pais ELSE NULLIF($19, '') END,
+         region = CASE WHEN $20::text IS NULL THEN region ELSE NULLIF($20, '') END,
+         localidad = CASE WHEN $21::text IS NULL THEN localidad ELSE NULLIF($21, '') END
      WHERE NOT archivado AND id = $6 AND usuario_id = $7
     RETURNING id, nombre, tipo, host(direccion_ip) AS direccion_ip, sistema_operativo, estado,
-      marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio`,
+      marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad`,
     [
       asset.nombre,
       asset.tipo,

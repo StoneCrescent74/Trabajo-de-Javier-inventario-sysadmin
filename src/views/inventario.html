@@ -6,6 +6,7 @@
     <title>Mi inventario | Inventario SysAdmin</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/asset-filters.js" defer></script>
+    <script defer src="/geografia.js"></script>
     <script src="/inventario.js" defer></script>
     <script defer src="/papaparse.js"></script>
     <script defer src="/asistente.js"></script>
@@ -56,13 +57,20 @@
           </select>
 
           <fieldset class="details-grid">
-            <legend>Ubicación y configuración</legend>
+            <legend>Ubicación · todos los campos son opcionales</legend>
+            <label>País<input name="pais" list="paises" maxlength="120" placeholder="Ej. España" autocomplete="off"></label>
+            <label>Comunidad o región<input name="region" list="regiones" maxlength="120" placeholder="Ej. Andalucía" autocomplete="off"></label>
+            <label>Localidad<input name="localidad" list="localidades" maxlength="120" placeholder="Ej. Sevilla" autocomplete="off"></label>
+            <datalist id="paises"></datalist><datalist id="regiones"></datalist><datalist id="localidades"></datalist>
             <label>Ubicación o edificio (opcional)<input name="edificio" list="sites" maxlength="120" placeholder="Ej. Oficina central"></label>
             <datalist id="sites"></datalist>
             <label>Planta (opcional)<input name="planta" maxlength="120" placeholder="Ej. 2"></label>
             <label>Aula o sala (opcional)<input name="espacio" maxlength="120" placeholder="Ej. Laboratorio"></label>
             <label>Reutilizar ubicación<select id="reuse"><option value="">Elegir destino…</option></select></label>
             <button type="button" class="secondary-button" id="clear-location">Vaciar ubicación</button>
+            <small class="geo-note"><span id="geo-status" role="status"></span> Puedes escribir a mano. Datos adaptados de <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</small>
+          </fieldset>
+          <fieldset class="details-grid"><legend>Hardware y software</legend>
             <label>Marca<input name="marca" maxlength="120"></label>
             <label>Modelo<input name="modelo" maxlength="120"></label>
             <label>Número de serie<input name="serie" maxlength="120"></label>

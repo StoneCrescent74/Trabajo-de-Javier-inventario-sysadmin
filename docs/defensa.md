@@ -51,3 +51,7 @@ En el panel Asistente, preguntad «resumen» y luego «menos de 16 GB». Descarg
 En `public/asistente.js`, onchange lee el archivo con File.text y Papa Parse separa filas y columnas respetando comillas y saltos de línea. Express sirve la biblioteca desde una ruta fija. El archivo queda en memoria en el navegador. El formulario llama a answer, que reconoce patrones y filtra las filas. message presenta texto sin interpretar HTML. resetChat borra el diálogo y descarta el archivo.
 
 **¿Cómo evita inventar resultados?** Aplica reglas explícitas. El umbral de RAM solo cuenta valores positivos conocidos. Una consulta no reconocida devuelve ejemplos. Admite una consulta simple cada vez, sin combinar condiciones ni recordar preguntas anteriores. El CSV es de consulta y nunca escribe en PostgreSQL.
+
+## Prueba de ubicación geográfica
+
+Escribid E, seleccionad España, Andalucía y Sevilla. Guardad la ficha, reutilizad la ubicación y cambiad el país a Portugal. Explicad por qué se limpian la región y localidad anteriores. Las sugerencias proceden de una copia local de GeoNames. El servidor entrega la lista por país y el navegador filtra las localidades, sin compartir las pulsaciones con un proveedor externo. Véase [funciones y rutas](tecnica.md#autocompletado-geográfico).

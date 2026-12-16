@@ -2,10 +2,10 @@ services:
   - type: web
     name: inventario-sysadmin-asir
     runtime: node
-    branch: ampliacion-asir
+    branch: main
     region: frankfurt
     plan: free
-    autoDeployTrigger: "off"
+    autoDeployTrigger: commit
     buildCommand: npm ci --omit=dev
     startCommand: npm run db:init && npm start
     healthCheckPath: /login

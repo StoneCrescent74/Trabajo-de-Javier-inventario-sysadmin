@@ -21,7 +21,7 @@ function updatePanel() {
   scope.replaceChildren(new Option('Todos los lugares', ''), ...rooms.map(name => new Option(name, name)));
   if (rooms.includes(previous)) scope.value = previous;
   renderReport();
-  if (byId('archivo').open) loadArchive();
+  if (!byId('archivo').hidden) loadArchive();
 }
 
 function renderReport() {
@@ -104,14 +104,30 @@ async function loadArchive() {
     }
   } catch { box.textContent = 'No se pudo cargar el archivo.'; }
 }
-byId('archivo').ontoggle = () => { if (byId('archivo').open) loadArchive(); };
+const sections = ['equipos', 'ficha', 'informe', 'archivo'];
+function showSection(id, push = true) {
+  if (!sections.includes(id)) id = 'equipos';
+  if (push && location.hash !== '#' + id) window.history.pushState(null, '', '#' + id);
+  for (const section of sections) {
+    byId(section).hidden = section !== id;
+    const link = document.querySelector('.tabs a[href="#' + section + '"]');
+    if (section === id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  byId('metrics').hidden = id !== 'equipos';
+  if (id === 'archivo') loadArchive();
+  if (id === 'informe') renderReport();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', () => showSection(location.hash.slice(1), false));
 document.querySelectorAll('.tabs a').forEach(link => {
-  link.onclick = () => {
-    const target = document.querySelector(link.hash);
-    if (target.tagName === 'DETAILS') target.open = true;
-    if (target.id === 'ficha' && editingAssetId) resetAssetForm();
+  link.onclick = event => {
+    event.preventDefault();
+    if (link.hash === '#ficha' && editingAssetId) resetAssetForm();
+    showSection(link.hash.slice(1));
   };
 });
+showSection(location.hash.slice(1), false);
 byId('json-file').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;

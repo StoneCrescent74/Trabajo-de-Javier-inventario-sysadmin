@@ -22,10 +22,10 @@
         </form>
       </header>
 
-      <nav class="tabs"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#archivo">Archivo</a><a href="#bot">Asistente</a></nav>
+      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#archivo">Archivo</a></nav>
       <div id="metrics"></div>
-      <details id="informe">
-        <summary>Preparación por aula o ubicación</summary>
+      <section hidden id="informe">
+        <h2>Preparación por aula o ubicación</h2>
         <p>Evalúa todo el destino, independientemente de los filtros. Solo los equipos activos con verificación vigente y requisitos acreditados pueden cumplir.</p>
         <form id="criteria" class="details-grid">
           <label>Destino<select id="scope"><option value="">Todos los lugares</option></select></label>
@@ -37,18 +37,20 @@
         <button id="save-report">Exportar informe CSV</button>
         <div class="table-scroll"><table><thead><tr><th>Equipo</th><th>Destino</th><th>Resultado</th><th>Motivo</th></tr></thead><tbody id="results"></tbody></table></div>
         <small>Un incumplimiento conocido tiene prioridad sobre los datos ausentes. La evaluación depende de lo registrado.</small>
-      </details>
-      <details id="archivo"><summary>Equipos archivados</summary><div id="archived"></div></details>
-      <details id="bot">
-        <summary>Asistente de inventario · Consultar CSV</summary>
-        <p>Consulta tu inventario o abre un CSV local de hasta 1 MB con columna nombre. El archivo se queda en tu navegador.</p>
-        <label>Archivo CSV<input type="file" id="csv-file" accept=".csv"></label>
-        <button type="button" id="clear-chat">Borrar conversación y volver al inventario</button>
-        <p id="source">Fuente actual · Inventario</p>
+      </section>
+      <section hidden id="archivo"><h2>Equipos archivados</h2><div id="archived"></div></section>
+      <button id="launcher" aria-label="Asistente de inventario" aria-controls="bot" aria-expanded="false" title="Asistente de inventario">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13a6 6 0 0 1-6 6H9l-6 3V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6z"/><path d="M8 9h8m-8 4h5"/></svg>
+      </button>
+      <aside id="bot" hidden aria-label="Asistente de inventario">
+        <header><strong>Asistente de inventario</strong><button id="close-chat" aria-label="Cerrar asistente">×</button></header>
+        <div class="chat-tools"><button id="attach">Abrir CSV</button><input hidden type="file" id="csv-file" accept=".csv"><button id="clear-chat">Reiniciar</button></div>
+        <div id="source">Fuente actual · Inventario</div>
         <div role="log" id="messages"></div>
-        <form id="ask"><label>Pregunta al asistente<input required maxlength="200" placeholder="¿Cuáles tienen menos de 16 GB?" id="question"></label><button>Preguntar</button></form>
-        <p>Prueba «resumen», «buscar Firefox», «aula 101», «en mantenimiento» o «cómo trasladar».</p>
-      </details>
+        <div id="quick"><button>Resumen</button><button>Menos de 16 GB</button><button>En mantenimiento</button></div>
+        <form id="ask"><input required maxlength="200" placeholder="Ej. buscar Firefox" aria-label="Pregunta al asistente" id="question"><button>Enviar</button></form>
+        <small>CSV local con columna nombre · Máximo 1 MB</small>
+      </aside>
       <section class="asset-list" id="equipos" aria-labelledby="asset-list-title">
         <div class="asset-list-header">
           <h2 id="asset-list-title">Equipos</h2>
@@ -99,8 +101,8 @@
           </table>
         </div>
       </section>
-      <details open id="ficha" class="inventory-tools" aria-labelledby="asset-form-title">
-        <summary id="asset-form-title">Ficha de equipo</summary>
+      <section hidden id="ficha" class="inventory-tools" aria-labelledby="asset-form-title">
+        <h2 id="asset-form-title">Ficha de equipo</h2>
         <p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
         <details id="import">
           <summary>Importar datos del equipo desde JSON</summary>
@@ -133,9 +135,9 @@
 
           <fieldset class="details-grid">
             <legend>Ubicación · todos los campos son opcionales</legend>
-            <label>País<input name="pais" list="paises" maxlength="120" placeholder="Ej. España" autocomplete="off"></label>
-            <label>Comunidad o región<input name="region" list="regiones" maxlength="120" placeholder="Ej. Andalucía" autocomplete="off"></label>
-            <label>Localidad<input name="localidad" list="localidades" maxlength="120" placeholder="Ej. Sevilla" autocomplete="off"></label>
+            <label>País<input name="pais" data-options="paises" maxlength="120" placeholder="Ej. España" autocomplete="off"></label>
+            <label>Comunidad o región<input name="region" data-options="regiones" maxlength="120" placeholder="Ej. Andalucía" autocomplete="off"></label>
+            <label>Localidad<input name="localidad" data-options="localidades" maxlength="120" placeholder="Ej. Sevilla" autocomplete="off"></label>
             <datalist id="paises"></datalist><datalist id="regiones"></datalist><datalist id="localidades"></datalist>
             <label>Ubicación o edificio (opcional)<input name="edificio" list="sites" maxlength="120" placeholder="Ej. Oficina central"></label>
             <datalist id="sites"></datalist>
@@ -162,7 +164,7 @@
             <button id="cancel-edit" class="secondary-button" type="button" hidden>Cancelar edición</button>
           </div>
         </form>
-      </details>
+      </section>
 
     </main>
   </body>

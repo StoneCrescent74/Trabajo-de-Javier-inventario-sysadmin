@@ -1,6 +1,12 @@
 # Inventario SysAdmin · Guía de la entrega
 
-[Acceder a la aplicación](https://inventario-sysadmin-asir.onrender.com/login) · [Rama publicada](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/ampliacion-asir)
+[Acceder a la aplicación](https://inventario-sysadmin-asir.onrender.com/login) · [Rama publicada](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/main)
+
+## Navegación
+
+El menú alterna entre Equipos, Nueva ficha, Preparación y Archivo. Usa Atrás y Adelante para recuperar la vista previa. En Nueva ficha, pulsa un país, región o localidad para elegir otra opción sin borrar el texto. Al cambiar de país se limpian los dos campos dependientes.
+
+La burbuja inferior derecha abre el asistente en cualquier vista. Pulsa una pregunta rápida o usa Abrir CSV. La X o Escape ocultan la conversación y Reiniciar descarta la conversación y el archivo.
 
 ## Recorrido de cinco minutos
 

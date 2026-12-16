@@ -117,7 +117,7 @@ assetForm.addEventListener('submit', async (event) => {
     if (!listFeedback.textContent) {
       const duplicates = result.direccion_ip && inventory.filter(a => a.direccion_ip === result.direccion_ip).length > 1;
       listFeedback.textContent = result.nombre + ' guardado.' + (duplicates ? ' Atención · IP duplicada.' : '');
-      document.querySelector('#equipos').scrollIntoView();
+      showSection('equipos');
     }
   } catch (error) {
     setFormMessage(error.message);
@@ -147,7 +147,7 @@ assetRows.addEventListener('click', async (event) => {
     const asset = assets.find((item) => String(item.id) === assetId);
     if (!asset) return;
 
-    document.querySelector('#ficha').open = true;
+    showSection('ficha');
     editingAssetId = asset.id;
     for (const [field, value] of Object.entries(asset)) {
       const input = assetForm.elements.namedItem(field);
@@ -180,7 +180,7 @@ assetRows.addEventListener('click', async (event) => {
 });
 
 statusFilter.addEventListener('change', refresh);
-cancelEditButton.addEventListener('click', resetAssetForm);
+cancelEditButton.addEventListener('click', () => { resetAssetForm(); showSection('equipos'); });
 exportButton.addEventListener('click', async () => {
   listFeedback.textContent = '';
 

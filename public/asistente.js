@@ -38,6 +38,7 @@ let csvRows = null;
 function message(text) {
   const line = document.createElement('p');
   line.textContent = text;
+  if (text.startsWith('Tú · ')) line.className = 'mine';
   log.append(line);
   log.scrollTop = log.scrollHeight;
 }
@@ -81,3 +82,26 @@ document.querySelector('#ask').onsubmit = event => {
   message('Asistente · ' + answer(input.value, csvRows ?? inventory));
   input.value = '';
 };
+
+const launcher = document.querySelector('#launcher');
+const chatPanel = document.querySelector('#bot');
+function toggleChat(open) {
+  chatPanel.hidden = !open;
+  launcher.setAttribute('aria-expanded', String(open));
+  if (open) {
+    if (!log.children.length) message('¿Qué quieres consultar? Elige una pregunta o busca un equipo, programa o aula.');
+    document.querySelector('#question').focus({preventScroll:true});
+  } else launcher.focus({preventScroll:true});
+}
+launcher.onclick = () => toggleChat(chatPanel.hidden);
+document.querySelector('#close-chat').onclick = () => toggleChat(false);
+document.querySelector('#attach').onclick = () => fileInput.click();
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !chatPanel.hidden) toggleChat(false);
+});
+document.querySelectorAll('#quick button').forEach(button => {
+  button.onclick = () => {
+    document.querySelector('#question').value = button.textContent;
+    document.querySelector('#ask').requestSubmit();
+  };
+});

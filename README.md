@@ -28,7 +28,7 @@ La aplicación permite mantener en un mismo lugar datos básicos de los equipos:
 - Filtrado de la lista por estado en el navegador.
 - Aislamiento de los equipos por usuario.
 - Exportación del inventario propio a `inventario.csv`.
-- Hay 31 pruebas implementadas: 8 unitarias de cliente, 6 de servidor y 17 E2E con Chromium.
+- Hay 33 pruebas implementadas: 8 unitarias de cliente, 6 de servidor y 19 E2E con Chromium.
 
 ## Arquitectura
 
@@ -138,7 +138,7 @@ npm run test:servidor
 npm run test:e2e
 ```
 
-Los comandos ejecutan 8 pruebas de cliente, 6 de servidor y 17 de navegador. La suite E2E usa el puerto 3001 y la base inventario_test. Para abrir el informe HTML generado por Playwright, ejecuta el siguiente comando.
+Los comandos ejecutan 8 pruebas de cliente, 6 de servidor y 19 de navegador. La suite E2E usa el puerto 3001 y la base inventario_test. Para abrir el informe HTML generado por Playwright, ejecuta el siguiente comando.
 
 ```bash
 npx playwright show-report
@@ -156,8 +156,8 @@ Tras actualizar dependencias con `npm ci`, abre **Asistente de inventario**. Con
 
 ## Demostración en Render
 
-[Configurar la demo desde ampliacion-asir](https://render.com/deploy?repo=https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/ampliacion-asir)
+[Configurar la demo desde main](https://render.com/deploy?repo=https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/main)
 
-Revisa que ambos recursos indiquen Free antes de confirmar. El archivo render.yaml enlaza Express con una base PostgreSQL nueva en Frankfurt, genera la clave de sesión y deshabilita el acceso externo a la base. El inicio aplica el esquema. La comprobación de salud usa /login. Las actualizaciones del servicio se despliegan manualmente.
+Revisa que ambos recursos indiquen Free antes de confirmar. El archivo render.yaml enlaza Express con una base PostgreSQL nueva en Frankfurt, genera la clave de sesión y deshabilita el acceso externo a la base. El inicio aplica el esquema. La comprobación de salud usa /login. Los cambios de main activan el despliegue.
 
 Cuando el servicio esté Live, abre su URL HTTPS, crea una cuenta de prueba y usa datos ficticios. El registro es público y cada cuenta tiene un inventario independiente. Prueba a buscar por nombre o IP y a guardar una oficina sin aula. La demo no copia los datos locales. [La base gratuita caduca a los 30 días](https://render.com/docs/free). El CSV exporta fichas, sin cuentas ni historial.

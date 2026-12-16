@@ -139,7 +139,7 @@ En el navegador, el botón de descarga solicita el endpoint, crea temporalmente 
 
 ## Pruebas automatizadas
 
-La suite incluye 8 pruebas unitarias de cliente, 6 de servidor y 17 de navegador. Consulta la [guía de entrega](entrega.md) para los flujos de aceptación.
+La suite incluye 8 pruebas unitarias de cliente, 6 de servidor y 19 de navegador. Consulta la [guía de entrega](entrega.md) para los flujos de aceptación.
 
 `npm run test:e2e` ejecuta primero `src/test-db-init.js` y luego Playwright. El inicializador crea `inventario_test` si todavía no existe y crea las tablas que falten. No borra los datos de esa base en ejecuciones posteriores; las cuentas y activos de prueba pueden permanecer allí. La configuración de Playwright inicia otro servidor en `127.0.0.1:3001` con esa base.
 
@@ -210,7 +210,7 @@ Durante el desarrollo encontramos estos problemas:
 
 Tres columnas TEXT opcionales de activos, pais, region y localidad, amplían la dirección. El CSV las incluye entre espacio e id. La migración deja los valores anteriores sin asignar. El historial conserva las columnas nuevas desde la siguiente escritura.
 
-`src/geografia.js` agrupa las localidades por código de país en memoria al arrancar. GET /api/paises devuelve nombres en español y códigos. GET /api/paises/:codigo devuelve pares de localidad y región. Ambas rutas exigen sesión. `public/geografia.js` usa listas HTML nativas. loadPlaces descarta respuestas antiguas cuando cambia el país. suggestCities filtra por región y prefijo sin tildes y ofrece hasta 100 entradas. Cambiar país limpia región y ciudad. Cambiar región limpia la ciudad. El catálogo orienta la entrada, no valida domicilios. Datos de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://www.npmjs.com/package/cities.json), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se han seleccionado nombres, agrupado localidades y traducido regiones españolas.
+`src/geografia.js` agrupa las localidades por código de país en memoria al arrancar. GET /api/paises devuelve nombres en español y códigos. GET /api/paises/:codigo devuelve pares de localidad y región. Ambas rutas exigen sesión. `public/geografia.js` usa listas HTML nativas. loadPlaces descarta respuestas antiguas cuando cambia el país. suggestCities filtra por región y prefijo sin tildes y ofrece localidades en bloques de 100 al desplazarse. Cambiar país limpia región y ciudad. Cambiar región limpia la ciudad. El catálogo orienta la entrada, no valida domicilios. Datos de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://www.npmjs.com/package/cities.json), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se han seleccionado nombres, agrupado localidades y traducido regiones españolas.
 
 ## Operaciones de la entrega final
 

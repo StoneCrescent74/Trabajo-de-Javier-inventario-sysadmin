@@ -232,3 +232,15 @@ test('permite escribir solo la ubicación, copiarla y dejarla vacía', async ({ 
   await page.locator('[name=location]').fill('Taller');
   await expect(row).toHaveCount(0);
 });
+
+test('el selector de ubicación respeta su columna en escritorio y móvil', async ({ page }) => {
+  await registerAndLogin(page, uniqueEmail('ancho'));
+  await page.locator('#reuse').evaluate(select => select.add(new Option('Edificio '.repeat(15))));
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const select = await page.locator('#reuse').boundingBox();
+    const button = await page.locator('#clear-location').boundingBox();
+    expect(select.x + select.width).toBeLessThanOrEqual(width);
+    expect(select.x + select.width <= button.x || select.y + select.height <= button.y).toBe(true);
+  }
+});

@@ -245,3 +245,20 @@ summary { cursor:pointer; font-weight:bold; }
 #bot { margin:1rem 0; padding:1rem; border:1px solid #8796aa; border-radius:.6rem; }
 #messages { max-height:16rem; overflow:auto; overflow-wrap:anywhere; }
 #messages p { padding:.65rem; background:#edf6f1; color:#183e35; border-radius:.5rem; }
+
+/* Los controles pueden encogerse aunque haya opciones largas. */
+.details-grid > label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+}
+.details-grid :is(input, select, textarea, button) {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+#reuse { text-overflow: ellipsis; }
+#clear-location { align-self: end; }
+body { grid-template-columns: minmax(0, 1fr); }
+.inventory-main, #asset-form, #asset-form > *, #ask > *, #bot input { min-width: 0; max-width: 100%; }
+#bot { overflow-wrap: anywhere; }

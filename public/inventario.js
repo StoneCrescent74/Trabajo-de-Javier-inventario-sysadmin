@@ -238,7 +238,7 @@ const reuse = document.querySelector('#reuse');
 function fillLocations() {
   const sites = new Set(inventory.map(a => a.edificio).filter(Boolean));
   document.querySelector("#sites").replaceChildren(...Array.from(sites, site => new Option(site, site)));
-  reuse.replaceChildren(new Option('Copiar una ubicación guardada…', ''));
+  reuse.replaceChildren(new Option('Elegir destino…', ''));
   const seen = new Set();
   for (const asset of inventory) {
     if (!(asset.edificio || asset.planta || asset.espacio) || seen.has(roomName(asset))) continue;

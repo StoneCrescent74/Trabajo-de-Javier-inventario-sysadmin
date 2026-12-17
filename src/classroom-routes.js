@@ -19,6 +19,19 @@ async function loadClassrooms(pool, organization) {
 }
 
 function installClassroomRoutes(app,pool,permission) {
+  const {budget,budgetRows}=require('./budget');
+  for(const csv of [false,true]) {
+    app.post('/api/presupuesto'+(csv?'/csv':''),...permission(csv?'exportar':'consultar'),async(req,res)=>{
+      const requirements=validateRequirements(req.body?.requisitos);
+      if(!requirements) return res.status(400).json({error:'Compara las aulas antes de presupuestar.'});
+      const rooms=await loadClassrooms(pool,req.member.organizacion_id);
+      const room=rooms.find(r=>r.id===req.body.aula);
+      if(!room) return res.status(404).json({error:'Ubicación no disponible.'});
+      const result=budget(compareClassrooms([room],requirements)[0],req.body.precios);
+      if(csv) return sendCSV(res,'presupuesto',budgetRows(result));
+      res.json(result);
+    });
+  }
   function evaluate(exportCsv) {
     return async (req,res) => {
       const requirements = validateRequirements(req.body);

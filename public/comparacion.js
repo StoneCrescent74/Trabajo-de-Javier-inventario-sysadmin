@@ -13,6 +13,8 @@ let comparisonSequence = 0;
 function resetComparison() {
   comparisonSequence++;
   lastRequirements = null;
+  document.querySelector('#budget').hidden=true;
+  clearBudget();
   comparisonExport.disabled = true;
   comparisonRows.replaceChildren();
   comparisonSummary.textContent = '';
@@ -110,6 +112,8 @@ comparisonForm.onsubmit = async event => {
     if (sequence !== comparisonSequence) return;
     renderComparison(result.aulas);
     lastRequirements = criteria;
+    byId('budget-room').replaceChildren(...result.aulas.map(r=>new Option(r.nombre,r.id)));
+    byId('budget').hidden=!result.aulas.length;
     comparisonExport.disabled = false;
   } catch (error) {
     if (sequence === comparisonSequence) comparisonFeedback.textContent = error.message;
@@ -168,3 +172,38 @@ document.querySelector('#comparison-demo').onclick = () => {
   fillComparison({puestos:20,ram:16,total:512,dias:90,programas:[{nombre:'VirtualBox',minima:''}]});
 };
 loadComparisonProfiles().catch(error => { comparisonFeedback.textContent = error.message; });
+
+const budgetForm=byId('budget-form');
+let quoteSequence=0;
+function clearBudget(){
+  quoteSequence++;
+  byId('budget-lines').replaceChildren();
+  byId('budget-csv').hidden=true;
+  byId('budget-note').textContent='';
+}
+function budgetRequest(){
+  const precios=Object.fromEntries([...new FormData(budgetForm)].map(([k,v])=>[k.replace(/^precio_/,''),v.trim()]));
+  return {precios,aula:Number(byId('budget-room').value),requisitos:lastRequirements};
+}
+budgetForm.oninput=clearBudget;
+budgetForm.onsubmit=async event=>{
+  event.preventDefault();
+  clearBudget();
+  const sequence=quoteSequence;
+  const note=byId('budget-note');
+  note.textContent='Calculando…';
+  try {
+    const result=await adminRequest('/api/presupuesto','POST',budgetRequest());
+    if(sequence!==quoteSequence) return;
+    const price=value=>value===null?'Pendiente':value.replace('.',',')+' €';
+    note.textContent=(result.complete?'Total estimado · ':'Presupuesto incompleto · Parcial conocido · ')+price(result.known);
+    const box=byId('budget-lines');
+    if(result.lines.length) box.append(opsTable(['Componente','Cantidad','Unitario','Subtotal','Equipos'],
+      result.lines.map(l=>[l.label,l.count,price(l.price),price(l.subtotal),l.names.join(', ')])));
+    for(const text of result.pending) box.append(element('p',text,'warning'));
+    byId('budget-csv').hidden=false;
+  } catch(error){ if(sequence===quoteSequence) note.textContent=error.message; }
+};
+byId('budget-csv').onclick=()=>downloadCSV('/api/presupuesto/csv',{method:'POST',
+  headers:{'content-type':'application/json'},body:JSON.stringify(budgetRequest())})
+  .catch(error=>byId('budget-note').textContent=error.message);

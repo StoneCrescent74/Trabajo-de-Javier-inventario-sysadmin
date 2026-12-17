@@ -66,4 +66,4 @@ function summarizeCosts(licenses) {
   }
   return totals;
 }
-module.exports = { licenseCosts, summarizeCosts };
+module.exports = { licenseCosts, summarizeCosts, cents, euros };

@@ -84,7 +84,7 @@ function evaluateSeat(asset, room, requirements, now) {
       }
     }
   }
-  return { id:asset.id,nombre:asset.nombre,codigo:asset.codigo_inventario,estado:asset.estado,
+  return { fisico:physical,id:asset.id,nombre:asset.nombre,codigo:asset.codigo_inventario,estado:asset.estado,
     puesto:assigned ? room.primer_puesto + asset.puesto - 1 : null, elegible:eligible, motivos,pendientes,
     intervenciones:[...intervenciones], compatible:eligible && motivos.length === 0 && pendientes.length === 0 };
 }

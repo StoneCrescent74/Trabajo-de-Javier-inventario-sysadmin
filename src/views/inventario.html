@@ -102,6 +102,23 @@
             <tbody id="comparison-results"></tbody>
           </table>
         </div>
+        <details id="budget" hidden>
+          <summary>Presupuesto orientativo por ubicación</summary>
+          <p>Precio por equipo físico activo de toda la ubicación, con o sin puesto. Una intervención por categoría y equipo. El paquete de software incluye todas las aplicaciones solicitadas. Deja en blanco los precios desconocidos.</p>
+          <form id="budget-form">
+            <div class="details-grid">
+              <label>Ubicación del presupuesto<select id="budget-room" required></select></label>
+              <label>Ampliación RAM (€)<input name="precio_ram" inputmode="decimal"></label>
+              <label>Disco o SSD (€)<input name="disco" inputmode="decimal"></label>
+              <label>Liberar espacio (€)<input name="espacio" inputmode="decimal"></label>
+              <label>Paquete de software (€)<input name="precio_software" inputmode="decimal"></label>
+              <label>Configurar virtualización (€)<input name="precio_virtualizacion" inputmode="decimal"></label>
+            </div>
+            <div class="toolbar"><button>Calcular presupuesto</button><button type="button" id="budget-csv" hidden>Presupuesto CSV</button></div>
+          </form>
+          <p id="budget-note" role="status"></p><div id="budget-lines"></div>
+          <small>Estimación independiente del mantenimiento real. Antes de comprar, comprueba la compatibilidad física y los requisitos de cada equipo.</small>
+        </details>
         <hr>
 
         <h2>Preparación por aula o ubicación</h2>

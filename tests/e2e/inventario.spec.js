@@ -673,6 +673,143 @@ test('navegación por teclado y menú adaptable en seis resoluciones',async({pag
   expect(errors).toEqual([]);
 });
 
+async function evidence(page,name,selector){
+  if(!process.env.EVIDENCIAS_7) return;
+  for(const [width,height] of [[1366,768],[390,844]]){
+    await page.setViewportSize({width,height});
+    if(selector) await page.locator(selector).evaluate(node=>node.scrollIntoView({block:'center'}));
+    await page.mouse.move(0,0);
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:process.env.EVIDENCIAS_7+'/'+name+'-'+width+'.png'});
+  }
+  await page.setViewportSize({width:1366,height:768});
+}
+
+test('fase 7 · CSV mixto, confirmación y descargas filtradas',async({page})=>{
+  await registerAndLogin(page,uniqueEmail('lotes'));
+  await page.locator('.tabs a[href="#importar"]').click();
+  const data='Equipo;Tipo de equipo;Estado operativo;Sistema operativo;RAM (GB);Código de inventario;Fecha de compra;Fin de garantía\r\n'+
+    'ASIR-01;PC;Activo;Ubuntu;16;IT-01;2019-01-02;2022-01-02\r\n'+
+    'ASIR-02;PC;Activo;Ubuntu;8;IT-02;;\r\n'+
+    'Portátil Ñ;Portátil;Activo;Windows 11;32;IT-03;;\r\n'+
+    'PC-Red;PC;Activo;Linux;-8;IT-04;;\r\n'+
+    'PC-Lab;PC;Activo;Linux;16;IT-05;;\r\n'+
+    'PC-Lab;PC;Activo;Linux;16;IT-06;;';
+  await page.setInputFiles('#bulk-file',{name:'equipos.csv',mimeType:'text/csv',buffer:Buffer.from('\uFEFF'+data)});
+  await expect(page.locator('#bulk-status')).toContainText('3 altas propuestas');
+  const get=async locator=>{
+    const download=page.waitForEvent('download');
+    await locator.click();
+    return readFile(await (await download).path(),'utf8');
+  };
+  expect(parseCSV(await get(page.locator('#bulk a')))).toHaveLength(2);
+  expect(parseCSV(await get(page.locator('#bulk-errors')))).toHaveLength(3);
+  await evidence(page,'revision-csv','#bulk');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#bulk-confirm');
+  await expect(page.locator('#bulk-status')).toContainText('3 equipos creados');
+  await page.locator('.tabs a[href="#equipos"]').click();
+  await expect(page.locator('#matches')).toHaveText('3 de 3');
+  await page.fill('#search [name=identity]','ASIR');
+  await page.locator('#reports summary').click();
+  const report=JSON.parse(await get(page.locator('#summary-downloads button').first()));
+  expect(report.total).toBe(2);
+  expect(await get(page.locator('#summary-downloads button').last())).toContain('ASIR&#45;02');
+  await evidence(page,'informes','#reports');
+  await page.locator('#reports summary').click();
+  await page.locator('#renewal summary').click();
+  await page.getByText('Revisar equipos',{exact:true}).click();
+  await expect(page.locator('#renewal-results')).toContainText('Garantía vencida');
+  expect(parseCSV(await get(page.locator('#renewal-csv')))).toHaveLength(3);
+  await evidence(page,'renovacion','#renewal');
+  await page.locator('.tabs a[href="#avisos"]').click();
+  await page.selectOption('#operations-filters [name=estado]','Caducado');
+  expect(JSON.parse(await get(page.getByText('Descargar JSON',{exact:true}).filter({visible:true}))).total).toBe(1);
+});
+
+test('fase 7 · decodifica QR, imprime una y varias etiquetas y retorna tras el login',async({page})=>{
+  const email=uniqueEmail('etiquetas');
+  await registerAndLogin(page,email);
+  await createAsset(page,'ASIR-01','192.0.2.61');
+  await page.locator('.tabs a[href="#ficha"]').click();
+  await page.fill('#asset-form [name=codigo_inventario]','INV-2026-002');
+  const row=await createAsset(page,'ASIR-02','192.0.2.62');
+  const id=await row.getAttribute('data-id');
+  await row.locator('[data-action=detail]').click();
+  const open=async selector=>{
+    const tab=page.context().waitForEvent('page');
+    await page.click(selector);
+    const labels=await tab;
+    await labels.waitForSelector('article img');
+    return labels;
+  };
+  const single=await open('#profile a');
+  await expect(single.locator('article')).toHaveCount(1);
+  await expect(single.locator('article')).toContainText('INV-2026-002');
+  const raster=await single.locator('img').evaluate(async image=>{
+    await image.decode();
+    const canvas=document.createElement('canvas');
+    const size=canvas.width=canvas.height=image.naturalWidth;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0);
+    return {size,bytes:Array.from(ctx.getImageData(0,0,size,size).data)};
+  });
+  const result=require('jsqr')(Uint8ClampedArray.from(raster.bytes),raster.size,raster.size);
+  expect(new URL(result.data).pathname).toBe('/q/'+id);
+  expect(result.data).not.toMatch(/192\.0|INV-|ASIR|\?|#/);
+  await single.close();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Etiqueta QR de ASIR-01').check();
+  await page.getByLabel('Etiqueta QR de ASIR-02').check();
+  const sheet=await open('#labels');
+  await expect(sheet.locator('article')).toHaveCount(2);
+  await evidence(sheet,'etiquetas','header');
+  await sheet.emulateMedia({media:'print'});
+  await expect(sheet.locator('header')).toBeHidden();
+  const pdf=await sheet.pdf({preferCSSPageSize:true});
+  expect(pdf.subarray(0,4).toString()).toBe('%PDF');
+  if(process.env.EVIDENCIAS_7) await require('node:fs/promises').writeFile(process.env.EVIDENCIAS_7+'/etiquetas-a4.pdf',pdf);
+  await sheet.close();
+  await page.context().clearCookies();
+  await page.goto(result.data);
+  await expect(page).toHaveURL(new RegExp('/login\\?equipo='+id+'$'));
+  await page.fill('#email',email);
+  await page.fill('#password',password);
+  await page.click('button');
+  await expect(page.locator('#history')).toContainText('ASIR-02');
+});
+
+test('fase 7 · presupuesto parcial, sustitución única y CSV exacto',async({page,baseURL})=>{
+  await registerAndLogin(page,uniqueEmail('presupuesto'));
+  for(const nombre of ['PC-01','PC-02']){
+    const response=await page.request.post('/api/activos',{headers:{Origin:baseURL},data:{
+      nombre,tipo:'PC',estado:'Activo',sistema_operativo:'Ubuntu',espacio:'Laboratorio ASIR',ram_gb:8,
+      almacenamiento_total_gb:256,almacenamiento_tipo:'HDD',software:'VirtualBox | 7.10'}});
+    const {id}=await response.json();
+    expect((await page.request.post('/api/activos/'+id+'/verificar',{headers:{Origin:baseURL}})).status()).toBe(204);
+  }
+  await page.locator('.tabs a[href="#informe"]').click();
+  await page.click('#comparison-demo');
+  await page.fill('#comparison-form [name=puestos]','2');
+  await page.selectOption('#comparison-form [name=tipo]','SSD NVMe');
+  await page.click('#comparison-form button[type=submit]');
+  await page.click('#budget summary');
+  await page.fill('#budget [name=precio_ram]','25,15');
+  const calculate=page.getByText('Calcular presupuesto',{exact:true});
+  await calculate.click();
+  await expect(page.locator('#budget-note')).toContainText('incompleto');
+  await page.fill('#budget [name=disco]','70,20');
+  await calculate.click();
+  await expect(page.locator('#budget-note')).toContainText('190,70 €');
+  await expect(page.locator('#budget-lines tbody tr')).toHaveCount(2);
+  const download=page.waitForEvent('download');
+  await page.click('#budget-csv');
+  const rows=parseCSV(await readFile(await (await download).path(),'utf8'));
+  expect(rows.map(r=>r['Subtotal estimado EUR'])).toEqual(['50,30','140,40','190,70']);
+  await evidence(page,'presupuesto','#budget');
+});
+
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {
   const post=origin=>page.request.post('/login',{headers:{Origin:origin},form:{email:'nobody@example.test',password:'incorrecta'},maxRedirects:0});
   expect((await post('https://otro.example')).status()).toBe(403);

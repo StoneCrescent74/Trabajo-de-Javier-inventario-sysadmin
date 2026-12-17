@@ -332,4 +332,60 @@ test('migración y permisos de organización', async t => {
   assert.ok(exportAlerts.some(r=>r.Elemento==='Certificado caducado' && /^-\d+$/.test(r['Días restantes'])));
   const audit=await (await request('/api/auditoria','GET',null,adminA)).json();
   assert.ok(audit.some(e=>e.autor_id===adminId && e.accion==='alta'));
+  await t.test('lotes firmados, concurrencia, conservación y auditoría',async()=>{
+    const csv='Equipo;Tipo de equipo;Sistema operativo;Estado operativo;RAM (GB)\r\nLote Ñ;PC;Ubuntu;Activo;16\r\nIncorrecto;PC;Linux;Activo;-3\r\nVM;PC;Otro;Activo;8';
+    const batch=(action,body,cookie,token)=>fetch(origin+'/api/lotes/'+action,{method:'POST',body,
+      headers:{Origin:origin,cookie,'Content-Type':'text/csv',...(token?{'X-Revision':token,'X-Confirmar':'si'}:{})}});
+    assert.equal((await batch('revisar',csv,reader)).status,403);
+    assert.equal((await batch('revisar',csv+'x'.repeat(500001),adminA)).status,413);
+    assert.equal((await batch('revisar','encabezados;incorrectos\n1;2',adminA)).status,400);
+    const review=await batch('revisar',csv,technician).then(r=>r.json());
+    assert.deepEqual(review.filas.map(a=>a.estado),['Válida','Inválida','Duplicada']);
+    assert.equal(parseReport(await batch('errores',csv,technician).then(r=>r.text())).length,2);
+    assert.equal((await batch('confirmar',csv,reader,review.token)).status,403);
+    for(const user of [adminA,adminB]) assert.equal((await batch('confirmar',csv,user,review.token)).status,409);
+    assert.equal((await batch('confirmar',csv.replace('Ubuntu','Otro'),technician,review.token)).status,409);
+    const attempts=await Promise.all([1,2].map(()=>batch('confirmar',csv,technician,review.token)));
+    assert.deepEqual(attempts.map(r=>r.status).sort(),[201,409]);
+    const created=await byName('Lote Ñ');
+    assert.equal(created.ram_gb,16);
+    assert.equal((await byName('VM')).tipo,'Máquina virtual');
+    assert.equal((await batch('revisar',csv,adminB).then(r=>r.json())).validas,2);
+    const events=await request('/api/auditoria','GET',null,adminA).then(r=>r.json());
+    assert.ok(events.some(e=>e.accion==='importacion_csv' && e.email==='tecnico@example.test' && JSON.parse(e.detalle)['Válida']===1));
+    const exported=await request('/api/activos/exportar','GET',null,reader).then(r=>r.text());
+    assert.equal((await batch('revisar',exported,adminA).then(r=>r.json())).validas,0);
+    const next=csv.replace('Lote Ñ','Segundo').replace('VM;','Tercero;');
+    const before=await batch('revisar',next,adminA).then(r=>r.json());
+    await request('/api/activos','POST',{...asset,nombre:'Tercero',direccion_ip:''},technician);
+    assert.equal((await batch('confirmar',next,adminA,before.token)).status,409);
+    assert.equal((await request('/api/activos','GET',null,reader).then(r=>r.json())).some(a=>a.nombre==='Segundo'),false);
+  });
+  await t.test('aislamiento de etiquetas, presupuesto e informes filtrados',async()=>{
+    const id=(await byName('Lote Ñ')).id;
+    for(const path of ['/q/'+id,'/etiquetas?ids='+id]){
+      assert.equal((await request(path,'GET',null,adminB)).status,404);
+      assert.equal((await request(path)).status,302);
+    }
+    assert.equal((await request('/q/'+id,'GET',null,reader)).headers.get('location'),'/inventario#equipos?id='+id);
+    assert.equal((await request('/etiquetas?ids='+id,'GET',null,reader)).status,200);
+    const body={aula:firstRoom.id,requisitos:criteria,precios:{ram:'55'}};
+    assert.equal((await request('/api/presupuesto','POST',body,adminB)).status,404);
+    assert.equal((await request('/api/presupuesto/csv','POST',body,reader)).status,200);
+    for(const format of ['md','json']){
+      const path='/api/exportaciones/resumen.'+format+'?identity=Lote';
+      assert.equal((await request(path)).status,302);
+      const text=await request(path,'GET',null,reader).then(r=>r.text());
+      assert.match(text,/Lote Ñ/);
+      assert.doesNotMatch(text,/usuario_id|hash|token|Host|Tercero/);
+      assert.doesNotMatch(await request(path,'GET',null,adminB).then(r=>r.text()),/Lote Ñ/);
+      const alerts='/api/exportaciones/caducidades.'+format+'?tipo=Certificado&estado=Caducado';
+      const report=await request(alerts,'GET',null,reader).then(r=>r.text());
+      assert.match(report,/Certificado caducado/);
+      assert.doesNotMatch(report,/Garantía|Licencia/);
+    }
+    const plan='/api/renovacion/csv?edad=5&ciclo=6&dias=90&averias=2';
+    assert.match(await request(plan,'GET',null,reader).then(r=>r.text()),/Lote Ñ/);
+    assert.doesNotMatch(await request(plan,'GET',null,adminB).then(r=>r.text()),/Lote Ñ/);
+  });
 });

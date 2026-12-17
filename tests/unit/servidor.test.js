@@ -232,3 +232,63 @@ it('agrega verificaciones vencidas, plazas limitadas y prioridades abiertas',()=
   expect(data).toMatchObject({total:2,active:1,pending:2,expired:1,open:1,urgent:1,high:0,
     assigned:3,available:3,notices:{Licencia:{'Crítico':1}}});
 });
+
+import bulk from '../../src/bulk-csv.js';
+import estimates from '../../src/budget.js';
+import labels from '../../src/labels.js';
+import reports from '../../src/reports.js';
+describe('altas masivas y etiquetas',()=>{
+  const header='Equipo,Tipo de equipo,Sistema operativo,Estado operativo';
+  it('admite BOM, comillas, tildes y separadores habituales',()=>{
+    for(const separator of [',',';','\t']){
+      const record=['"Peña, ""A"""','PC','Ubuntu','Activo'].join(separator);
+      const data=bulk.parseFile(Buffer.from('\uFEFF'+header.replaceAll(',',separator)+'\r\n'+record+'\r\n'));
+      expect(data[0].raw.nombre).toBe('Peña, "A"');
+    }
+  });
+  it('rechaza encabezados no autorizados, comillas rotas, binarios y exceso de filas',()=>{
+    for(const file of [header+',usuario_id\nx',header+',nombre\nx',header+'\n"roto',header+'\n'+'a,b,c,d\n'.repeat(501),Buffer.from([255,254])])
+      expect(()=>bulk.parseFile(Buffer.from(file))).toThrow();
+  });
+  it('identifica duplicados de varias filas y coincidencias con dos equipos',()=>{
+    const file=header+',serie\nA,PC,Linux,Activo,X\na,PC,Linux,Activo,Y\nB,PC,Linux,Activo,SN-32';
+    const {report}=bulk.review(bulk.parseFile(Buffer.from(file)),[{id:1,nombre:'B'},{id:2,nombre:'C',serie:'sn32'}],a=>a);
+    expect(report.map(r=>r.estado)).toEqual(['Duplicada','Duplicada','Ambigua']);
+  });
+  it('rechaza bases QR locales, direcciones IP y credenciales en producción',()=>{
+    for(const base of ['http://localhost:3000','https://127.0.0.1','https://192.168.10.2','https://u:p@example.org','https://[::1]'])
+      expect(()=>labels.labelOrigin(base,true)).toThrow();
+    expect(labels.labelOrigin('https://centro.example/',true)).toBe('https://centro.example');
+  });
+});
+describe('estimación y revisión de activos',()=>{
+  const asset={id:1,nombre:'Servidor',fisico:true,estado:'Activo',pendientes:[],
+    intervenciones:['RAM','Almacenamiento','Tipo de almacenamiento','Instalación','Actualización']};
+  const room={nombre:'Aula',equipos:[asset,asset,{...asset,id:2},{...asset,id:3,fisico:false}]};
+  it('cuenta una sola sustitución por disco y equipo con céntimos exactos',()=>{
+    const b=estimates.budget(room,{ram:'0,10',disco:'40.25',software:'0'});
+    expect(b.lines.map(l=>[l.count,l.subtotal])).toEqual([[2,'0.20'],[2,'80.50'],[2,'0.00']]);
+    expect(b.total).toBe('80.70');
+    expect(b.complete).toBe(true);
+  });
+  it('distingue precios pendientes, hardware desconocido y coste cero',()=>{
+    expect(estimates.budget(room,{ram:'0'})).toMatchObject({total:null,known:'0.00',complete:false});
+    expect(estimates.budget(room,{}).known).toBeNull();
+    expect(estimates.budget({equipos:[{...asset,intervenciones:[],pendientes:['Falta RAM']}]},{}).total).toBeNull();
+    expect(()=>estimates.budget(room,{ram:'-1'})).toThrow();
+  });
+  it('aplica antigüedad, vencimiento, averías, coste, ciclo y fechas desconocidas',()=>{
+    const a={nombre:'PC',fecha_compra:'2020-02-29',fin_garantia:'2025-01-01',averias:2,mantenimiento_real:'49.90'};
+    const rows=reports.renewal({hoy:'2026-02-01',activos:[a,{...a,archivado:true},{nombre:'Otro'}]},
+      {edad:5,ciclo:6,averias:2,dias:30,coste:'49,90'});
+    expect(rows).toHaveLength(2);
+    expect(rows[0][2]).toBe('2026-02-28');
+    for(const reason of ['Antigüedad','Garantía vencida','2 averías','49,90'.replace(',','.'),'27 días']) expect(rows[0][4]).toContain(reason);
+    expect(rows[1][4]).toContain('desconocida');
+  });
+  it('no permite enlaces, HTML ni líneas de tabla inyectadas en Markdown',()=>{
+    const report=reports.markdown('Resumen','2026-01-01',[{Equipo:'[x](https://a) | <img>\n# Título'}]);
+    expect(report).not.toMatch(/https:|<img>|\[x\]|\n# Título/);
+    expect(report).toContain('&#124;');
+  });
+});

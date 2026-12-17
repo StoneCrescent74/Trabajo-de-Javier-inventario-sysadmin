@@ -104,9 +104,11 @@ async function loadArchive() {
     }
   } catch { box.textContent = 'No se pudo cargar el archivo.'; }
 }
-const sections = ['equipos', 'ficha', 'informe', 'archivo'];
+const sections = ['equipos', 'ficha', 'informe', 'archivo', 'administracion'];
 function showSection(id, push = true) {
   if (!sections.includes(id)) id = 'equipos';
+  if (currentUser && ((id === 'ficha' && currentUser.rol === 'Lector') ||
+      (['archivo','administracion'].includes(id) && currentUser.rol !== 'Administrador'))) id = 'equipos';
   if (push && location.hash !== '#' + id) window.history.pushState(null, '', '#' + id);
   for (const section of sections) {
     byId(section).hidden = section !== id;

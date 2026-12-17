@@ -7,6 +7,17 @@ const submitButton = document.querySelector('#submit-asset');
 const cancelEditButton = document.querySelector('#cancel-edit');
 const exportButton = document.querySelector('#export-assets');
 let editingAssetId = null;
+let editingVersion = null;
+let currentUser = null;
+const userReady = fetch('/api/me').then(async response => {
+  if (!response.ok || response.redirected) throw new Error('Inicia sesión de nuevo.');
+  currentUser = await response.json();
+  document.querySelector('#identity').textContent = currentUser.nombre + ' · ' + currentUser.rol;
+  document.querySelector('.tabs a[href="#ficha"]').hidden = currentUser.rol === 'Lector';
+  document.querySelector('.tabs a[href="#archivo"]').hidden = currentUser.rol !== 'Administrador';
+  document.querySelector('.tabs a[href="#administracion"]').hidden = currentUser.rol !== 'Administrador';
+  return currentUser;
+});
 
 function setFormMessage(message) {
   formFeedback.textContent = message;
@@ -60,11 +71,10 @@ function renderAssets(assets) {
     actions.className = 'actions';
     actions.append(
       createActionButton('Ficha', 'detail'),
-      createActionButton('Verificar', 'verify'),
-      createActionButton('Editar', 'edit'),
-      createActionButton('Historial', 'history'),
-      createActionButton('Eliminar', 'delete', 'delete-button'),
     );
+    if (currentUser?.rol !== 'Lector') actions.append(createActionButton('Verificar', 'verify'), createActionButton('Editar', 'edit'));
+    actions.append(createActionButton('Historial', 'history'));
+    if (currentUser?.rol === 'Administrador') actions.append(createActionButton('Eliminar', 'delete', 'delete-button'));
     row.append(actions);
     assetRows.append(row);
   }
@@ -74,6 +84,7 @@ async function loadAssets() {
   listFeedback.textContent = '';
 
   try {
+    await userReady;
     const response = await fetch('/api/activos');
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'No se pudieron cargar los equipos.');
@@ -89,6 +100,7 @@ async function loadAssets() {
 
 function resetAssetForm() {
   editingAssetId = null;
+  editingVersion = null;
   assetForm.reset();
   submitButton.textContent = 'Añadir equipo';
   cancelEditButton.hidden = true;
@@ -101,6 +113,7 @@ assetForm.addEventListener('submit', async (event) => {
 
   const asset = Object.fromEntries(new FormData(assetForm));
   const isEditing = editingAssetId !== null;
+  if (isEditing) asset.version = editingVersion;
   const url = isEditing ? `/api/activos/${editingAssetId}` : '/api/activos';
 
   try {
@@ -149,9 +162,10 @@ assetRows.addEventListener('click', async (event) => {
 
     showSection('ficha');
     editingAssetId = asset.id;
+    editingVersion = asset.version;
     for (const [field, value] of Object.entries(asset)) {
       const input = assetForm.elements.namedItem(field);
-      if (input) input.value = value;
+      if (input) input.value = value ?? '';
     }
     loadPlaces();
     submitButton.textContent = 'Guardar cambios';

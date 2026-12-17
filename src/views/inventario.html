@@ -12,6 +12,7 @@
     <script defer src="/papaparse.js"></script>
     <script defer src="/asistente.js"></script>
     <script defer src="/panel.js"></script>
+    <script defer src="/administracion.js"></script>
   </head>
   <body>
     <main class="inventory-main">
@@ -22,7 +23,8 @@
         </form>
       </header>
 
-      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#archivo">Archivo</a></nav>
+      <p id="identity" role="status"></p>
+      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#archivo">Archivo</a><a href="#administracion" hidden>Administración</a></nav>
       <div id="metrics"></div>
       <section hidden id="informe">
         <h2>Preparación por aula o ubicación</h2>
@@ -39,6 +41,19 @@
         <small>Un incumplimiento conocido tiene prioridad sobre los datos ausentes. La evaluación depende de lo registrado.</small>
       </section>
       <section hidden id="archivo"><h2>Equipos archivados</h2><div id="archived"></div></section>
+      <section hidden id="administracion">
+        <h2>Administración de organización</h2>
+        <form id="org-form"><label>Nombre de organización <input name="nombre" required maxlength="120"></label><button>Guardar nombre</button></form>
+        <h3>Usuarios</h3><div id="members"></div>
+        <form id="member-form">
+          <label>Correo <input name="email" type="email" required></label>
+          <label>Contraseña inicial <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+          <label>Rol <select name="rol"><option>Lector</option><option>Tecnico</option><option>Administrador</option></select></label>
+          <button>Crear usuario</button>
+        </form>
+        <p id="admin-feedback" role="status"></p>
+        <h3>Auditoría de organización</h3><button type="button" id="audit-load">Consultar auditoría</button><button type="button" id="audit-more" hidden>Ver anteriores</button><pre id="audit-result"></pre>
+      </section>
       <button id="launcher" aria-label="Asistente de inventario" aria-controls="bot" aria-expanded="false" title="Asistente de inventario">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13a6 6 0 0 1-6 6H9l-6 3V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6z"/><path d="M8 9h8m-8 4h5"/></svg>
       </button>
@@ -158,6 +173,15 @@
             <label>Software · un programa | versión por línea
               <textarea name="software" maxlength="8000" placeholder="Firefox | 128"></textarea>
             </label>
+          </fieldset>
+          <fieldset class="details-grid"><legend>Gestión del activo</legend>
+            <label>Responsable<input name="responsable" maxlength="120"></label>
+            <label>Entorno<select name="entorno"><option value="">Sin indicar</option><option>Producción</option><option>Pruebas</option><option>Desarrollo</option></select></label>
+            <label>Etiquetas<input name="etiquetas" maxlength="120"></label>
+            <label>Proveedor<input name="proveedor" maxlength="120"></label>
+            <label>Fecha de compra<input name="fecha_compra" type="date"></label>
+            <label>Fin de garantía<input name="fin_garantia" type="date"></label>
+            <label>Notas<textarea name="notas" maxlength="4000"></textarea></label>
           </fieldset>
           <div class="asset-form-actions">
             <button id="submit-asset" type="submit">Añadir equipo</button>

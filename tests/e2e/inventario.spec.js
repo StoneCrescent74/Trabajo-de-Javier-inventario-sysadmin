@@ -137,7 +137,7 @@ test('aísla los equipos entre usuarios y bloquea operaciones cruzadas', async (
       tipo: 'Servidor',
       direccion_ip: '192.0.2.99',
       sistema_operativo: 'Linux',
-      estado: 'Activo',
+      estado: 'Activo', version: 1,
     });
     const update = await fetch(`/api/activos/${assetId}`, {
       method: 'PUT',
@@ -171,7 +171,7 @@ test('traslado y ampliación con el mismo identificador', async ({ page }) => {
   await page.getByLabel('Planta').fill('0');
   await page.getByLabel('Aula o sala').fill('101');
   await page.getByLabel('RAM (GB)').fill('8');
-  await page.locator('textarea').fill('Firefox | 128');
+  await page.locator('textarea[name=software]').fill('Firefox | 128');
   const row = await createAsset(page, 'PC01', '192.0.2.42');
   const id = await row.getAttribute('data-id');
   await row.getByText('Editar').click();
@@ -336,11 +336,18 @@ test('importación, verificación, preparación y recuperación', async ({page})
   await expect(page.locator('#history')).toContainText('Verificación confirmada');
 });
 
-test('avisa de duplicados y exporta fórmulas como texto', async ({page}) => {
+test('rechaza IP duplicada y exporta fórmulas como texto', async ({page}) => {
   await registerAndLogin(page, uniqueEmail('formula'));
   const first=await createAsset(page, '=1+2', '192.0.2.41');
-  await createAsset(page, '@dato', '192.0.2.41');
-  await expect(first).toContainText('IP duplicada');
+  await page.locator('.tabs a[href="#ficha"]').click();
+  await page.getByLabel('Nombre', {exact:true}).fill('@dato');
+  await page.getByLabel('Dirección IP').fill('192.0.2.41');
+  await page.getByLabel('Sistema operativo').fill('Linux');
+  await page.getByRole('button', {name:'Añadir equipo'}).click();
+  await expect(page.locator('#form-feedback')).toContainText('Ya existe');
+  await page.getByLabel('Dirección IP').fill('192.0.2.42');
+  await page.getByRole('button', {name:'Añadir equipo'}).click();
+  await expect(first).toBeVisible();
   const csv=await (await page.request.get('/api/activos/exportar')).body();
   expect(csv.subarray(0,3).toString('hex')).toBe('efbbbf');
   expect(csv.toString()).toContain("'=1+2");
@@ -388,6 +395,25 @@ test('la burbuja conserva la conversación y se cierra con Escape en móvil', as
   expect(box.x+box.width).toBeLessThanOrEqual(390);
   await page.locator('#close-chat').click();
   await expect(page.locator('#bot')).toBeHidden();
+});
+
+test('administra lectores y limita su interfaz', async ({page}) => {
+  await registerAndLogin(page, uniqueEmail('administrador'));
+  await page.locator('.tabs a[href="#administracion"]').click();
+  const email=uniqueEmail('lector');
+  await page.locator('#member-form [name=email]').fill(email);
+  await page.locator('#member-form [name=password]').fill(password);
+  await page.locator('#member-form [name=rol]').selectOption('Lector');
+  await page.getByRole('button',{name:'Crear usuario'}).click();
+  await expect(page.locator('#members')).toContainText(email);
+  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await login(page,email);
+  await expect(page.locator('#identity')).toContainText('Lector');
+  await expect(page.locator('.tabs a[href="#ficha"]')).toBeHidden();
+  await expect(page.locator('.tabs a[href="#administracion"]')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Descargar CSV'})).toBeVisible();
+  const denied=await page.request.get('/api/usuarios');
+  expect(denied.status()).toBe(403);
 });
 
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {

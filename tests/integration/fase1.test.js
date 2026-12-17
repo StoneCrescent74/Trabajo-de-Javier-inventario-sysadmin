@@ -1,0 +1,95 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { Client } = require('pg');
+const { randomUUID } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const { getDatabaseUrls } = require('../../src/test-db-init');
+const { initializeDatabase } = require('../../src/db-init');
+
+// Solo crea bases nuevas en el servidor local validado. Nunca borra bases existentes.
+test('migración y permisos de organización', async t => {
+  const { adminUrl } = getDatabaseUrls();
+  const admin = new Client({connectionString:adminUrl});
+  await admin.connect();
+  const urls = [];
+  try {
+    for (let i=0; i<2; i++) {
+      const name = 'fase1_' + randomUUID().replaceAll('-','');
+      await admin.query('CREATE DATABASE ' + name);
+      const url = new URL(adminUrl); url.pathname = '/' + name; urls.push(url.toString());
+    }
+  } finally { await admin.end(); }
+  const legacy = new Client({connectionString:urls[1]});
+  await legacy.connect();
+  try {
+    await legacy.query(fs.readFileSync(require.resolve('../../src/migrations/001_base.sql'),'utf8'));
+    await legacy.query("INSERT INTO usuarios(email,password_hash) VALUES ('anterior@example.test','hash-antiguo')");
+    await legacy.query("INSERT INTO activos(usuario_id,nombre,tipo,direccion_ip,sistema_operativo,estado) VALUES (1,'Anterior','PC','192.0.2.1','Linux','Activo')");
+    await legacy.query('UPDATE activos SET verificado_en=now() WHERE id=1');
+  } finally { await legacy.end(); }
+  for (const url of urls) { await initializeDatabase(url); await initializeDatabase(url); }
+  const check = new Client({connectionString:urls[1]});
+  await check.connect();
+  try {
+    const row = (await check.query(`SELECT a.nombre,a.organizacion_id,a.verificado_en,m.rol
+      FROM activos a JOIN miembros m ON m.usuario_id=a.usuario_id`)).rows[0];
+    assert.equal(row.nombre,'Anterior'); assert.equal(row.rol,'Administrador');
+    assert.ok(row.organizacion_id); assert.ok(row.verificado_en);
+    assert.equal((await check.query('SELECT count(*)::int n FROM historial')).rows[0].n,2);
+  } finally { await check.end(); }
+
+  const port = 3109, origin = 'http://127.0.0.1:' + port;
+  const server = spawn(process.execPath,['src/server.js'], {env:{...process.env, DATABASE_URL:urls[0],
+    NODE_ENV:'test', PORT:String(port), SESSION_SECRET:'integration-secret-12345678901234567890'}, stdio:['ignore','pipe','pipe']});
+  let stderr=''; server.stderr.on('data', d => { stderr += d; });
+  t.after(() => server.kill());
+  await new Promise((resolve,reject) => {
+    const timeout=setTimeout(()=>reject(new Error('Servidor no iniciado: '+stderr)),10000);
+    server.stdout.once('data',()=>{clearTimeout(timeout);resolve();});
+    server.once('exit',code=>{clearTimeout(timeout);reject(new Error('Servidor terminó '+code+': '+stderr));});
+  });
+  async function request(path, method='GET', body, cookie) {
+    return fetch(origin+path,{method,redirect:'manual',headers:{Origin:origin,
+      ...(body ? {'content-type':'application/json'} : {}), ...(cookie ? {cookie} : {})},
+      body:body ? JSON.stringify(body) : undefined});
+  }
+  async function account(email) {
+    const password='Prueba-segura-123';
+    assert.equal((await request('/registro','POST',{email,password})).status,302);
+    const login=await request('/login','POST',{email,password});
+    assert.equal(login.status,302);
+    return login.headers.get('set-cookie').split(';')[0];
+  }
+  const adminA=await account('admina@example.test'), adminB=await account('adminb@example.test');
+  assert.equal((await request('/api/usuarios','POST',{email:'lector@example.test',password:'Prueba-segura-123',rol:'Lector'},adminA)).status,201);
+  assert.equal((await request('/api/usuarios','POST',{email:'tecnico@example.test',password:'Prueba-segura-123',rol:'Tecnico'},adminA)).status,201);
+  const techLogin=await request('/login','POST',{email:'tecnico@example.test',password:'Prueba-segura-123'});
+  const technician=techLogin.headers.get('set-cookie').split(';')[0];
+  const login=await request('/login','POST',{email:'lector@example.test',password:'Prueba-segura-123'});
+  const reader=login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await request('/api/usuarios','GET',null,reader)).status,403);
+  const asset={nombre:'PC 1',tipo:'PC',direccion_ip:'192.0.2.10',sistema_operativo:'Linux',estado:'Activo',
+    entorno:'Pruebas',fecha_compra:'2026-01-01',fin_garantia:'2028-01-01'};
+  const created=await request('/api/activos','POST',asset,adminA);
+  assert.equal(created.status,201);
+  const row=await created.json();
+  assert.equal((await request('/api/activos/exportar','GET',null,reader)).status,200);
+  assert.equal((await request('/api/activos','POST',{...asset,nombre:'Técnico',direccion_ip:'192.0.2.11'},technician)).status,201);
+  assert.equal((await request('/api/activos/'+row.id,'DELETE',null,technician)).status,403);
+  assert.equal((await request('/api/auditoria','GET',null,technician)).status,403);
+  assert.equal((await (await request('/api/activos','GET',null,reader)).json()).length,2);
+  assert.equal((await (await request('/api/activos','GET',null,adminB)).json()).length,0);
+  assert.equal((await request('/api/activos','POST',asset,reader)).status,403);
+  assert.equal((await request('/api/activos/'+row.id,'DELETE',null,reader)).status,403);
+  assert.equal((await request('/api/activos/'+row.id,'PUT',{...asset,version:row.version},adminB)).status,404);
+  assert.equal((await request('/api/activos/'+row.id,'PUT',{...asset,nombre:'PC 2',version:row.version},adminA)).status,200);
+  assert.equal((await request('/api/activos/'+row.id,'PUT',{...asset,version:row.version},adminA)).status,409);
+  assert.equal((await request('/api/activos','POST',{...asset,nombre:'PC 2'},adminA)).status,409);
+  assert.equal((await request('/api/activos','POST',{...asset,nombre:'Otro',fin_garantia:'2025-01-01'},adminA)).status,400);
+  const members=await (await request('/api/usuarios','GET',null,adminA)).json();
+  const adminId=members.find(m=>m.rol==='Administrador').id;
+  assert.equal((await request('/api/usuarios/'+adminId,'PATCH',{rol:'Lector'},adminA)).status,409);
+  const audit=await (await request('/api/auditoria','GET',null,adminA)).json();
+  assert.ok(audit.some(e=>e.autor_id===adminId && e.accion==='alta'));
+});

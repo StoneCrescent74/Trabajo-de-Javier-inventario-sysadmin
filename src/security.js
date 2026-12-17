@@ -8,7 +8,7 @@ function can(role, permission) {
   return Object.hasOwn(permissions, role) && permissions[role].includes(permission);
 }
 function validSecret(secret) {
-  return typeof secret === 'string' && secret.length >= 32 &&
+  return typeof secret === 'string' && secret.trim().length >= 32 &&
     !/^(replace-with-|playwright-test-|changeme|your[-_ ])/i.test(secret.trim());
 }
 module.exports = { roles, can, validSecret };

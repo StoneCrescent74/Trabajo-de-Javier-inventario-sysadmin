@@ -18,6 +18,10 @@ function filterAssets(assets, status, query = {}) {
     && matches([a.nombre, a.direccion_ip].join(" "), query.identity)
     && matches(roomName(a), query.location)
     && matches([hardware(a), a.serie].join(' '), query.hardware)
+    && (!query.ram || (a.ram_gb != null && a.ram_gb >= Number(query.ram)))
+    && matches(a.almacenamiento, query.storage)
+    && matches(a.serie, query.serial)
+    && matches(a.codigo_inventario, query.code)
     && matches(a.sistema_operativo, query.os)
     && matches(a.software, query.software));
 }

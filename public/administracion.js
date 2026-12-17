@@ -9,7 +9,7 @@ async function adminRequest(url, method = 'GET', body) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.error || 'No se pudo completar la operación.');
   }
-  return response.status === 200 ? response.json() : null;
+  return response.headers.get('content-type')?.includes('application/json') ? response.json() : null;
 }
 async function loadMembers() {
   const user = await userReady;

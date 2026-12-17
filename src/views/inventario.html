@@ -13,6 +13,7 @@
     <script defer src="/asistente.js"></script>
     <script defer src="/panel.js"></script>
     <script defer src="/administracion.js"></script>
+    <script defer src="/ubicaciones.js"></script>
   </head>
   <body>
     <main class="inventory-main">
@@ -24,7 +25,7 @@
       </header>
 
       <p id="identity" role="status"></p>
-      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#archivo">Archivo</a><a href="#administracion" hidden>Administración</a></nav>
+      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#ubicaciones">Ubicaciones</a><a href="#archivo">Archivo</a><a href="#administracion" hidden>Administración</a></nav>
       <div id="metrics"></div>
       <section hidden id="informe">
         <h2>Preparación por aula o ubicación</h2>
@@ -41,6 +42,39 @@
         <small>Un incumplimiento conocido tiene prioridad sobre los datos ausentes. La evaluación depende de lo registrado.</small>
       </section>
       <section hidden id="archivo"><h2>Equipos archivados</h2><div id="archived"></div></section>
+      <section hidden id="ubicaciones">
+        <h2>Ubicaciones y puestos</h2>
+        <p id="location-feedback" role="status"></p>
+        <label>Aula o ubicación <select id="location-choice"></select></label>
+        <p id="location-capacity"></p>
+        <ol id="location-grid" class="location-grid" aria-label="Plano de puestos"></ol>
+        <p id="location-unassigned"></p>
+        <form id="location-editor" hidden>
+          <h3>Configurar ubicación</h3>
+          <label><input name="nueva" type="checkbox"> Crear ubicación nueva</label>
+          <div class="details-grid">
+            <label>País<input name="pais" maxlength="120"></label>
+            <label>Región<input name="region" maxlength="120"></label>
+            <label>Localidad<input name="localidad" maxlength="120"></label>
+            <label>Edificio<input name="edificio" maxlength="120"></label>
+            <label>Planta<input name="planta" maxlength="120"></label>
+            <label>Aula o sala<input name="espacio" maxlength="120"></label>
+            <label>Filas<input name="filas" type="number" min="0" max="30" value="0" required></label>
+            <label>Columnas<input name="columnas" type="number" min="0" max="30" value="0" required></label>
+            <label>Primer número<input name="primer_puesto" type="number" min="0" max="9999" value="1" required></label>
+          </div>
+          <button>Guardar ubicación</button>
+        </form>
+        <form id="move-form" hidden>
+          <h3>Trasladar equipos</h3>
+          <div id="move-rows"></div>
+          <button type="button" id="move-add">Añadir otro equipo</button>
+          <label>Motivo <input name="motivo" maxlength="500"></label>
+          <button>Previsualizar</button>
+          <button type="button" id="move-confirm" disabled>Confirmar traslado</button>
+          <ul id="move-preview" aria-live="polite"></ul>
+        </form>
+      </section>
       <section hidden id="administracion">
         <h2>Administración de organización</h2>
         <form id="org-form"><label>Nombre de organización <input name="nombre" required maxlength="120"></label><button>Guardar nombre</button></form>
@@ -83,6 +117,10 @@
           <label>Filtrar por lugar<input name="location"></label>
           <label>Hardware o serie<input name="hardware"></label>
           <label>SO<input name="os"></label>
+          <label>RAM mínima (GB)<input name="ram" type="number" min="1"></label>
+          <label>Almacenamiento<input name="storage"></label>
+          <label>Número de serie<input name="serial"></label>
+          <label>Código de inventario<input name="code"></label>
           <label>Programa o versión<input name="software"></label>
         </div>
         <div class="toolbar">
@@ -175,6 +213,7 @@
             </label>
           </fieldset>
           <fieldset class="details-grid"><legend>Gestión del activo</legend>
+            <label>Código de inventario<input name="codigo_inventario" maxlength="120"></label>
             <label>Responsable<input name="responsable" maxlength="120"></label>
             <label>Entorno<select name="entorno"><option value="">Sin indicar</option><option>Producción</option><option>Pruebas</option><option>Desarrollo</option></select></label>
             <label>Etiquetas<input name="etiquetas" maxlength="120"></label>

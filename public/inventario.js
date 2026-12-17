@@ -63,8 +63,17 @@ function renderAssets(assets) {
     appendCell(row, (asset.direccion_ip || 'Sin asignar') +
       (counts.get(asset.direccion_ip) > 1 ? ' · IP duplicada' : ''));
     appendCell(row, asset.sistema_operativo);
-    appendCell(row, asset.estado + ' · ' + revision(asset));
-    row.cells[4].className = asset.estado === 'Activo' ? 'positive' : 'warning';
+    const status = row.insertCell();
+    const verification = revision(asset);
+    for (const [label, value, icon, style] of [
+      ['Operativo', asset.estado, asset.estado === 'Activo' ? '●' : '■', asset.estado === 'Activo' ? 'positive' : 'negative'],
+      ['Verificación', verification, verification === 'Vigente' ? '✓' : '◷', verification === 'Vigente' ? 'positive' : 'warning'],
+    ]) {
+      const badge = document.createElement('span');
+      badge.className = 'asset-status ' + style;
+      badge.textContent = icon + ' ' + label + ' · ' + value;
+      status.append(badge);
+    }
     appendCell(row, [roomName(asset), hardware(asset), asset.serie, asset.software].filter(Boolean).join('\n'));
 
     const actions = document.createElement('td');
@@ -248,9 +257,15 @@ function refresh() {
   }
 }
 
-function describeChange({ fecha, antes, despues }) {
+function describeChange({ fecha, antes, despues, traslado, autor_id }) {
   const date = new Date(fecha).toLocaleString('es-ES');
   const changes = [];
+  if (traslado) {
+    const place = entry => (entry.lugar || 'Sin ubicación') + (entry.numero === null ? '' : ' · Puesto ' + entry.numero);
+    changes.push('Traslado · ' + place(traslado.origen) + ' → ' + place(traslado.destino));
+    if (traslado.motivo) changes.push('Motivo · ' + traslado.motivo);
+    if (autor_id) changes.push('Autor · Usuario #' + autor_id);
+  }
   for (const [key, value] of Object.entries(despues)) {
     if (['id', 'usuario_id', 'modificado_en', 'creado_en'].includes(key) || antes?.[key] === value) continue;
     if (!antes && !value) continue;

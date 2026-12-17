@@ -350,3 +350,10 @@ dialog pre { font:inherit; line-height:1.55; }
   #launcher { right:1rem; bottom:1rem; }
 }
 @media(min-width:1200px) { #search { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+
+.asset-status { display: block; white-space: nowrap; border-inline-start: .2rem solid currentColor; padding-inline-start: .4rem; margin-block: .2rem; }
+.location-grid { display: grid; grid-template-columns: repeat(var(--columns, 1), minmax(7rem, 1fr)); gap: .4rem; overflow-x: auto; list-style: none; padding: 0 0 .4rem; }
+.location-grid li { border: 1px solid currentColor; border-radius: .4rem; padding: .5rem; overflow-wrap: anywhere; }
+.location-grid .free-slot { border-style: dashed; }
+#location-editor, #move-form { margin-block: 1.25rem; }
+#move-rows fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-block: .6rem; }

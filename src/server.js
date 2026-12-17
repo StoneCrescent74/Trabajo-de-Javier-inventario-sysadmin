@@ -7,6 +7,8 @@ const connectPgSimple = require('connect-pg-simple');
 const { Pool } = require('pg');
 const config = require('./config');
 const { hardwareFields, validatePreparationHardware } = require('./preparation-hardware');
+const { checkDuplicates } = require('./asset-identity');
+const { installImportRoutes } = require('./import-routes');
 const { installLocationRoutes } = require('./locations');
 const { installOperationsRoutes } = require('./operations-routes');
 const { installClassroomRoutes } = require('./classroom-routes');
@@ -182,14 +184,6 @@ function validated(body) {
   return validatePreparationHardware(body, asset) && validateManagement(body, asset);
 }
 function fail(status, message) { const error = new Error(message); error.status = status; throw error; }
-async function checkDuplicates(client, org, asset, id = 0) {
-  const result = await client.query(`SELECT nombre FROM activos WHERE organizacion_id=$1 AND id<>$2
-    AND NOT archivado AND (lower(trim(nombre))=lower(trim($3))
-      OR ($4::text IS NOT NULL AND lower(trim(serie))=lower(trim($4)))
-      OR ($5::inet IS NOT NULL AND direccion_ip=$5::inet)) LIMIT 1`,
-    [org,id,asset.nombre,asset.serie || null,asset.direccion_ip || null]);
-  if (result.rowCount) fail(409, 'Ya existe un equipo activo con ese nombre, serie o IP.');
-}
 app.get('/api/me', ...permission('consultar'), (req, res) => res.json(req.member));
 app.get('/api/paises', ...permission('consultar'), (req, res) => res.json(countries));
 app.get('/api/paises/:codigo', ...permission('consultar'), (req, res) => res.json(catalog.get(req.params.codigo) || []));
@@ -340,6 +334,7 @@ app.patch('/api/organizacion', ...permission('administrar'), async (req, res) =>
 });
 
 installLocationRoutes(app, pool, permission);
+installImportRoutes(app, pool, permission, config.SESSION_SECRET);
 installClassroomRoutes(app, pool, permission);
 installOperationsRoutes(app, pool, permission);
 
@@ -360,6 +355,7 @@ app.post('/logout', (request, response, next) => {
 });
 
 app.use((error, request, response, next) => {
+  if (error.type === 'entity.too.large') return response.status(413).json({error:'El archivo supera el límite de 100 KB.'});
   if (error.status) return response.status(error.status).json({ error: error.message });
   if (error.constraint === 'espacio_libre_coherente') return response.status(400).json({error:'El espacio libre supera la capacidad total.'});
   if (error.constraint === 'estado_mantenimiento') return response.status(409).json({error:'Hay intervenciones que mantienen el equipo fuera de servicio.'});

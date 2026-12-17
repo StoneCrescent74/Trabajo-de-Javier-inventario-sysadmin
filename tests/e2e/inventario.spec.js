@@ -447,6 +447,45 @@ test('configura un aula, previsualiza un traslado y conserva el puesto al recarg
   await expect(page.locator('#history')).toContainText('Preparar el aula');
 });
 
+test('compara el caso ASIR de 20 puestos y descarga sus datos técnicos', async ({page}) => {
+  await registerAndLogin(page, uniqueEmail('comparador'));
+  const headers = {Origin:new URL(page.url()).origin};
+  const post = (url,data) => page.request.post(url,{headers,data});
+  const room = await post('/api/ubicaciones',{espacio:'ASIR 20',filas:4,columnas:5,primer_puesto:1});
+  expect(room.status()).toBe(201);
+  const {id:location} = await room.json();
+  await post('/api/ubicaciones',{espacio:'Aula anterior',filas:0,columnas:0,primer_puesto:1});
+  const moves = [];
+  for (let i=1;i<=20;i++) {
+    const created = await post('/api/activos',{nombre:'ASIR-'+i,tipo:'PC',estado:'Activo',sistema_operativo:'Linux',
+      ram_gb:16,almacenamiento_total_gb:512,software:'VirtualBox | 7.10'});
+    expect(created.status()).toBe(201);
+    const asset = await created.json();
+    moves.push({id:asset.id,version:asset.version,ubicacion_id:location,puesto:i});
+  }
+  expect((await post('/api/traslados',{equipos:moves})).status()).toBe(200);
+  for (const {id} of moves) expect((await post('/api/activos/'+id+'/verificar')).status()).toBe(204);
+  await page.reload();
+  await page.locator('.tabs a[href="#informe"]').click();
+  await page.getByRole('button',{name:'Cargar caso ASIR'}).click();
+  await page.getByRole('button',{name:'Comparar aulas'}).click();
+  await expect(page.locator('#comparison-summary')).toContainText('Primera opción: ASIR 20');
+  await expect(page.locator('#comparison-results')).toContainText('100 %');
+  await expect(page.locator('#comparison-results')).toContainText('Desconocida');
+  await page.getByText('ASIR 20 · Ver detalles',{exact:true}).click();
+  await page.getByRole('button',{name:'ASIR-1 · Ficha',exact:true}).click();
+  await expect(page.locator('#history')).toContainText('512 GB');
+  await page.locator('#history button').click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button',{name:'Descargar comparación CSV'}).click();
+  const csv = await readFile(await (await download).path(),'utf8');
+  expect(csv).toContain('"ASIR 20","20","20","0","100"');
+  expect(csv).toContain('"ASIR-20"');
+  expect(csv).toContain('"VirtualBox"');
+  await page.getByRole('button',{name:'Limpiar requisitos'}).click();
+  await expect(page.locator('#comparison-results')).toBeEmpty();
+});
+
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {
   const post=origin=>page.request.post('/login',{headers:{Origin:origin},form:{email:'nobody@example.test',password:'incorrecta'},maxRedirects:0});
   expect((await post('https://otro.example')).status()).toBe(403);

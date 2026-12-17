@@ -143,6 +143,27 @@ test('migración y permisos de organización', async t => {
   const host = await request('/api/activos','POST',{...asset,nombre:'Host',tipo:'Servidor',direccion_ip:''},technician).then(response=>response.json());
   assert.equal((await move({equipos:[{...to(virtual,firstRoom,null),anfitrion_id:host.id}]})).status,200);
   assert.equal((await byName('VM')).anfitrion_id,host.id);
+  const criteria = {puestos:20,dias:90,ram:16,total:512,libre:0,tipo:'',virtualizacion:'',
+    programas:[{nombre:'VirtualBox',minima:'7.10'}]};
+  const profile = await request('/api/perfiles-preparacion','POST',{nombre:'ASIR',requisitos:criteria},technician);
+  assert.equal(profile.status,201);
+  const saved = await profile.json();
+  assert.equal((await request('/api/perfiles-preparacion/'+saved.id,'PUT',{nombre:'ASIR actualizado',requisitos:criteria},technician)).status,200);
+  assert.equal((await request('/api/perfiles-preparacion','POST',{nombre:'Otro',requisitos:criteria},reader)).status,403);
+  assert.equal((await request('/api/perfiles-preparacion/'+saved.id,'PUT',{nombre:'Ajeno',requisitos:criteria},adminB)).status,404);
+  assert.deepEqual(await request('/api/perfiles-preparacion','GET',null,adminB).then(r=>r.json()),[]);
+  assert.equal((await request('/api/perfiles-preparacion','GET',null,reader).then(r=>r.json()))[0].nombre,'ASIR actualizado');
+  const results = await request('/api/comparacion','POST',criteria,reader).then(r=>r.json());
+  assert.ok(results.aulas.some(room=>room.id===firstRoom.id));
+  assert.ok(results.aulas.every(room=>room.id!==foreignRoom.id));
+  const csv = await request('/api/comparacion/exportar','POST',criteria,reader);
+  assert.equal(csv.status,200);
+  assert.match(csv.headers.get('content-type'),/text\/csv/);
+  const content = await csv.text();
+  assert.match(content,/Aula 101/);
+  assert.match(content,/Capacidad total sin registrar/);
+  assert.match(content,/VirtualBox >= 7.10/);
+  assert.doesNotMatch(await request('/api/comparacion/exportar','POST',criteria,adminB).then(r=>r.text()),/Aula 101/);
   const audit=await (await request('/api/auditoria','GET',null,adminA)).json();
   assert.ok(audit.some(e=>e.autor_id===adminId && e.accion==='alta'));
 });

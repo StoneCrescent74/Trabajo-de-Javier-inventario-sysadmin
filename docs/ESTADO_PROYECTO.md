@@ -75,7 +75,8 @@ Playwright necesitó mover al final la prueba que agota el límite de acceso. La
 - Fase 0 — auditoría inicial completada con limitaciones de entorno.
 - Fase 1 — organizaciones, permisos, modelo y seguridad implementada y probada localmente.
 - Fase 2 — ubicaciones, puestos, traslados e historial implementados y probados localmente.
-- Fases posteriores — pendientes de autorización y ejecución. Incluyen ubicaciones y traslados, preparación de aulas, mantenimiento y vencimientos, importaciones y exportaciones, dashboard, mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
+- Fase 3 — comparación de aulas, perfiles y CSV implementados y probados localmente.
+- Fases posteriores — pendientes de autorización y ejecución. Incluyen mantenimiento y vencimientos, importaciones y exportaciones, dashboard, mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
 
 ## Errores conocidos y límites
 
@@ -121,6 +122,38 @@ Node.js con dependencias del archivo de bloqueo. PostgreSQL 16.16 temporal en lo
 
 Los cinco commits de la Fase 1 se conservan como antecesores de `fase-2-ubicaciones`.
 
+## Fase 3 — comparador de aulas
+
+- En **Preparación → Comparar aulas**, el informe cruza los puestos estructurados y los requisitos registrados. Cuenta una vez cada puesto físico ocupado por un equipo activo, compatible y verificado. Excluye del recuento máquinas virtuales, puestos vacíos, equipos sin puesto, equipos inactivos y archivados. Sin plano, la capacidad y el cumplimiento se indican como desconocidos.
+- La migración 005 añade capacidad total y espacio libre como mediciones independientes, tipo de almacenamiento y estado de virtualización. Los datos antiguos permanecen disponibles y las mediciones nuevas quedan sin registrar hasta que alguien las compruebe. La virtualización compatible acredita soporte, con habilitación aún sin comprobar. Una instalación de VirtualBox nunca acredita virtualización habilitada.
+- Se pueden exigir varios programas. Las versiones mínimas numéricas separadas por puntos se comparan por componentes, por ejemplo 7.10 es posterior a 7.9. Una versión instalada opaca queda pendiente de revisión cuando hace falta compararla.
+- Los perfiles pertenecen a la organización. Administradores y técnicos pueden guardarlos y editarlos. Los lectores pueden reutilizarlos y exportar. Los cambios de requisitos se pueden limpiar sin modificar perfiles.
+- El cumplimiento se calcula con el menor valor entre los puestos compatibles disponibles y los solicitados, dividido entre los solicitados y multiplicado por 100. El orden prioriza capacidad conocida, menor déficit, menos equipos activos con puesto que requieren cambios, menos pendientes, más puestos compatibles y, en empate, ID de aula.
+- Los detalles distinguen incompatibilidad, falta de datos, verificación y acciones a evaluar. Las necesidades de capacidad y de liberar espacio se cuentan por separado. Antes de decidir una ampliación, hay que comprobar la compatibilidad física.
+- El CSV aplica los permisos y el filtro de organización y reutiliza la protección de fórmulas del informe de preparación. Registra los requisitos, el momento de evaluación, los resultados y los detalles por equipo. Al descargar se vuelven a evaluar los mismos criterios con los datos vigentes.
+- El botón **Cargar caso ASIR** rellena 20 puestos, 16 GB de RAM, 512 GB de capacidad total, VirtualBox y verificación de 90 días. La disponibilidad exige equipos activos. El botón solo rellena criterios y no crea datos.
+- Archivos principales: `src/migrations/005_comparador.sql`, `src/classroom-comparison.js`, `src/classroom-routes.js`, `src/preparation-hardware.js`, `public/comparacion.js` y `src/views/inventario.html`.
+
+### Verificación de la Fase 3
+
+Se ejecutaron las pruebas con las dependencias fijadas del proyecto, PostgreSQL 16.16 temporal en loopback y Chrome local. El E2E creó 20 fichas sintéticas en una base aislada, asignó y verificó los puestos y comprobó el 100 %, la ficha de un equipo y el CSV real descargado. La verificación de integración conservó las comprobaciones anteriores y añadió permisos de perfiles, aislamiento de la comparación y contenido del CSV.
+
+| Prueba | Resultado |
+| --- | --- |
+| `npm run test:cliente` | 9/9 aprobadas |
+| `npm run test:servidor` | 15/15 aprobadas |
+| `npm run test:integracion` | 1/1 aprobada |
+| `npm run test:e2e -- --workers=1` | 22/22 aprobadas |
+
+### Commits de implementación y pruebas
+
+- `1cd8b56` — Modelo de hardware y perfiles.
+- `d5c0751` — Comparador, API y exportación.
+- `e998297` — Interfaz de preparación y caso ASIR.
+- `7e7d84b` — Cobertura unitaria, integración y demostración Playwright.
+
+La rama `fase-3-comparador` parte de `af9708c` e incluye las fases anteriores. GitHub solicitó credenciales de escritura en la comprobación de publicación. La copia Git de la Fase 3 incluye todo el historial y se conserva la de la Fase 2.
+
 ## Próximo paso recomendado
 
-La Fase 3 podrá reutilizar `ubicaciones.id` y la capacidad del plano para comparar aulas cuando se autorice. Las ubicaciones antiguas deberán recibir un plano manualmente si se quiere consultar su capacidad física.
+La Fase 4 queda pendiente de autorización. Antes de operar sobre una instalación real, sigue pendiente ensayar la migración con una copia autorizada de sus datos.

@@ -82,6 +82,11 @@ async function detail(id) {
   dialog.querySelector('h2').textContent=a.nombre+' · '+(a.codigo_inventario||'#'+id);
   dialog.querySelector('pre').textContent='';
   profile.replaceChildren(element('p',[a.estado,roomName(a),a.responsable||'Sin responsable'].join(' · '),'summary'));
+  const label=element('a','Imprimir etiqueta QR');
+  label.href='/etiquetas?ids='+a.id;
+  label.target='_blank';
+  label.rel='noopener';
+  profile.append(label);
   const section=(title,content,open=false)=>{
     const part=element('details');
     part.open=open;

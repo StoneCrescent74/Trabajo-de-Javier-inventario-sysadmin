@@ -111,7 +111,7 @@ app.get('/login', (request, response) => {
 const loginLimit = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 10,
   skipSuccessfulRequests: true,
-  requestWasSuccessful: (req, res) => res.getHeader('location') === '/inventario',
+  requestWasSuccessful: (req, res) => /^\/(inventario|q\/\d+)$/.test(res.getHeader('location')),
   message: 'Demasiados intentos. Espera 15 minutos.',
 });
 app.post('/login', loginLimit, async (request, response, next) => {
@@ -120,6 +120,8 @@ app.post('/login', loginLimit, async (request, response, next) => {
     : '';
   const password = typeof request.body.password === 'string' ? request.body.password : '';
 
+  const target=request.body.equipo;
+  const qr=typeof target==='string' && /^[1-9]\d{0,9}$/.test(target) && parseAssetId(target);
   try {
     const result = await pool.query(
       'SELECT id, password_hash FROM usuarios WHERE email = $1',
@@ -128,7 +130,7 @@ app.post('/login', loginLimit, async (request, response, next) => {
     const user = result.rows[0];
 
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return response.redirect('/login?error=invalid');
+      return response.redirect('/login?error=invalid'+(qr?'&equipo='+qr:''));
     }
 
     request.session.regenerate((error) => {
@@ -137,7 +139,7 @@ app.post('/login', loginLimit, async (request, response, next) => {
       request.session.userId = user.id;
       request.session.save((saveError) => {
         if (saveError) return next(saveError);
-        return response.redirect('/inventario');
+        return response.redirect(qr?'/q/'+qr:'/inventario');
       });
     });
   } catch (error) {
@@ -335,6 +337,7 @@ app.patch('/api/organizacion', ...permission('administrar'), async (req, res) =>
   res.sendStatus(204);
 });
 
+require('./labels').installLabels(app,pool,permission,config);
 installLocationRoutes(app, pool, permission);
 installImportRoutes(app, pool, permission, config.SESSION_SECRET);
 installClassroomRoutes(app, pool, permission);

@@ -39,7 +39,17 @@ function createActionButton(label, action, className = '') {
   return button;
 }
 
+const selectedLabels=new Set();
+function updateLabels(){
+  const link=document.querySelector('#labels');
+  link.hidden=!selectedLabels.size;
+  link.href='/etiquetas?ids='+[...selectedLabels].join(',');
+  link.textContent='Etiquetas QR ('+selectedLabels.size+')';
+}
 function renderAssets(assets) {
+  const visibleIds=new Set(assets.map(a=>a.id));
+  for(const id of selectedLabels) if(!visibleIds.has(id)) selectedLabels.delete(id);
+  updateLabels();
   assetRows.replaceChildren();
 
   if (!assets.length) {
@@ -60,6 +70,21 @@ function renderAssets(assets) {
     const row = document.createElement('tr');
     row.dataset.id = asset.id;
     appendCell(row, asset.nombre);
+    const check=document.createElement('input');
+    check.type='checkbox';
+    check.checked=selectedLabels.has(asset.id);
+    check.setAttribute('aria-label','Etiqueta QR de '+asset.nombre);
+    check.onchange=()=>{
+      if(check.checked && selectedLabels.size>=50){
+        check.checked=false;
+        listFeedback.textContent='Selecciona hasta 50 equipos por impresión.';
+        return;
+      }
+      if(check.checked) selectedLabels.add(asset.id);
+      else selectedLabels.delete(asset.id);
+      updateLabels();
+    };
+    row.cells[0].prepend(check,' ');
     appendCell(row, asset.tipo);
     appendCell(row, (asset.direccion_ip || 'Sin asignar') +
       (counts.get(asset.direccion_ip) > 1 ? ' · IP duplicada' : ''));

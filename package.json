@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
+    "jsqr": "1.4.0",
     "vitest": "3.2.4"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
     "papaparse": "^5.7.2",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "qrcode": "1.5.4"
   }
 }

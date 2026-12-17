@@ -11,7 +11,7 @@ function decimal(value) {
 function csvCell(value) {
   if (value==null) return '';
   if (value instanceof Date) return value.toISOString();
-  if (typeof value==='number') return Number.isFinite(value) ? value : '';
+  if (typeof value==='number') return Number.isFinite(value) ? String(value).replace('.',',') : '';
   if (typeof value==='object' && typeof value.decimal==='string' && /^-?\d+(?:,\d+)?$/.test(value.decimal)) return value.decimal;
   const text=String(value);
   // Spreadsheet clients may ignore leading whitespace, controls and formatting characters.

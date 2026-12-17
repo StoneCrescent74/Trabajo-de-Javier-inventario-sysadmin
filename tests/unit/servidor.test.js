@@ -75,6 +75,10 @@ it('rechaza bases remotas y parámetros de conexión en pruebas', () => {
 });
 
 import classrooms from '../../src/classroom-comparison.js';
+import csvReports from '../../src/csv.js';
+import imports from '../../src/import-routes.js';
+import exportsReport from '../../src/export-routes.js';
+import Papa from 'papaparse';
 const asir = {puestos:20,dias:90,ram:16,total:512,libre:0,tipo:'',virtualizacion:'',
   programas:[{nombre:'VirtualBox',minima:''}]};
 const now = Date.parse('2026-12-17T10:00:00Z');
@@ -131,8 +135,8 @@ describe('comparación de aulas', () => {
     const exact = room(2,20,{nombre:'=aula'});
     const sorted = classrooms.compareClassrooms([withChanges,exact],asir,now);
     expect(sorted[0].id).toBe(2);
-    const csv = classrooms.comparisonCSV(asir,sorted,new Date(now).toISOString());
-    expect(csv).toContain('"\'=aula"');
+    const csv = csvReports.reportCSV(classrooms.comparisonRows(asir,sorted,new Date(now).toISOString()));
+    expect(csv).toContain("'=aula");
     expect(csv).toContain('RAM insuficiente');
     expect(csv).toContain('VirtualBox');
   });
@@ -179,5 +183,42 @@ describe('vencimientos y costes de operaciones', () => {
     expect(costes.distribucion.map(d=>[d.real_mensual,d.real_anual])).toEqual([['0.28','3.33'],['0.55','6.67']]);
     expect(summarizeCosts([{...license,costes}]).real_anual).toEqual({importe:'10.00',desconocidos:0});
     expect(summarizeCosts([{...license,costes}]).estimado_anual).toEqual({importe:null,desconocidos:1});
+  });
+});
+
+describe('importación técnica y formato de informes', () => {
+  const linux={nombre:'Equipo ñ',tipo:'PC',serie:'To Be Filled By O.E.M.',ram_gb:8,sistema_operativo:'Linux',
+    almacenamiento:'256G',direccion_ip:''};
+  it('admite ficheros de los recolectores y no usa marcadores como identidad', () => {
+    expect(imports.readImport(Buffer.from(JSON.stringify(linux)))).toMatchObject({serie:null,ram_gb:8,direccion_ip:null});
+    expect(imports.readImport(Buffer.from('\uFEFF'+JSON.stringify({...linux,sistema_operativo:'Windows 11',
+      serie:'HW-2026-X',almacenamiento_total_gb:512})))).toMatchObject({serie:'HW-2026-X',almacenamiento_total_gb:512});
+    expect(imports.matchAssets([{id:1,serie:'default string'}],linux)).toEqual([]);
+  });
+  it('rechaza JSON malformado, incompleto, tipos inválidos y campos protegidos', () => {
+    for (const raw of ['{','[]','{"nombre":"PC"}',JSON.stringify({...linux,ram_gb:'8'}),
+      JSON.stringify({...linux,organizacion_id:1}),JSON.stringify({...linux,rol:'Administrador'})])
+      expect(()=>imports.readImport(Buffer.from(raw))).toThrow();
+    expect(()=>imports.readImport(Buffer.alloc(100001,32))).toThrow(/100 KB/);
+  });
+  it('encuentra coincidencias ambiguas y conserva los valores desconocidos', () => {
+    const rows=[{id:1,serie:'HW-1',ram_gb:8},{id:2,serie:'HW-2',codigo_inventario:'PC-2'}];
+    expect(imports.matchAssets(rows,{serie:'hw1',codigo_inventario:'pc-2'}).map(a=>a.id)).toEqual([1,2]);
+    expect(imports.differences(rows[0],{ram_gb:16}).find(a=>a.campo==='ram_gb').estado).toBe('Modificado');
+    expect(imports.differences(rows[0],{ram_gb:null}).find(a=>a.campo==='ram_gb').estado).toBe('Desconocido');
+  });
+  it('escapa texto con controles y conserva decimales, valores negativos y vacíos', () => {
+    const text='Málaga; «año»\nPC "A"';
+    const rows=[['Texto','Días','Importe','Fórmula','Con control','Dato'],[text,-1,csvReports.decimal('12.30'),
+      '  =SUMA(A1)','\u0001\t+1',null]];
+    const csv=csvReports.reportCSV(rows);
+    expect(csv.charCodeAt(0)).toBe(0xfeff);
+    expect(Papa.parse(csv,{delimiter:';',skipEmptyLines:true}).data[1]).toEqual([text,'-1','12,30',"'  =SUMA(A1)","'\u0001\t+1",'']);
+  });
+  it('exporta todos los resultados filtrados y conserva la cabecera de un listado vacío', () => {
+    const rows=Array.from({length:140},(_,i)=>({id:i+1,nombre:'PC '+i,espacio:i<125?'Aula Ñ':'Aula B',estado:'Activo'}));
+    expect(exportsReport.inventoryRows('filtrados',rows,{location:'Aula Ñ'})).toHaveLength(126);
+    expect(exportsReport.inventoryRows('filtrados',rows,{location:'No existe'})).toEqual([
+      exportsReport.inventoryRows('inventario',rows,{})[0]]);
   });
 });

@@ -1,3 +1,5 @@
+import csv from '../../src/csv.js';
+import Papa from 'papaparse';
 import { describe, expect, it } from 'vitest';
 import filterAssets from '../../public/asset-filters.js';
 
@@ -41,7 +43,7 @@ it('busca por nombre o IP aunque no haya ubicación', () => {
 });
 
 import preparation from '../../public/preparacion.js';
-const { revision, evaluateAsset, reportCSV } = preparation;
+const { revision, evaluateAsset } = preparation;
 const verified = { estado:'Activo', verificado_en:new Date().toISOString(), ram_gb:16, software:'VirtualBox | 7.1' };
 const rules = { ram:16, program:'virtualbox', days:90 };
 it('evalúa el límite de RAM y el nombre completo del programa', () => {
@@ -56,7 +58,9 @@ it('separa desconocido, vencido y fallo comprobado', () => {
   expect(revision(verified,90,Date.parse(verified.verificado_en)+91*86400000)).toBe('Revisar');
 });
 it('protege fórmulas, comillas y caracteres españoles en el informe', () => {
-  expect(reportCSV([[' =1','A"ñ']])).toBe('\uFEFF"\' =1","A""ñ"');
+  const result=csv.reportCSV([[' =1','A"ñ']]);
+  expect(result.charCodeAt(0)).toBe(0xfeff);
+  expect(Papa.parse(result,{delimiter:';',skipEmptyLines:true}).data[0]).toEqual(["' =1",'A"ñ']);
 });
 
 it('filtra por RAM mínima, almacenamiento, serie y código de inventario', () => {

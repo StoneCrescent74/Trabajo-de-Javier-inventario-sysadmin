@@ -248,6 +248,79 @@ test('migración y permisos de organización', async t => {
   const isolated=await ops('','GET',null,adminB).then(r=>r.json());
   assert.equal(isolated.licencias.length+isolated.intervenciones.length+isolated.certificados.length,0);
   assert.deepEqual(await ops('/historial/intervenciones/'+one.id,'GET',null,adminB).then(r=>r.json()),[]);
+  const parseReport = source => require('papaparse').parse(source,{header:true,delimiter:';',skipEmptyLines:true}).data;
+  async function preview(raw, cookie=technician, target) {
+    return fetch(origin+'/api/importaciones/equipo/previsualizar'+(target ? '?activo='+target : ''),{
+      method:'POST',headers:{Origin:origin,'content-type':'application/octet-stream',cookie},body:raw,
+    });
+  }
+  const confirm=(token,campos,cookie=technician)=>request('/api/importaciones/equipo/confirmar','POST',{token,campos},cookie);
+  assert.equal((await preview('{')).status,400);
+  assert.equal((await preview('{"nombre":"PC"}')).status,400);
+  assert.equal((await preview(' '.repeat(100001))).status,413);
+  const oldFixture={nombre:'PC de inventario',tipo:'PC',estado:'Activo',sistema_operativo:'Windows 11',
+    serie:'SERIE-WIN-0100',codigo_inventario:'PC-0100',ram_gb:8,almacenamiento_total_gb:256,
+    responsable:'Ana',espacio:'Aula de importación',proveedor:'Proveedor escolar',fin_garantia:'2028-01-02'};
+  const old=await request('/api/activos','POST',oldFixture,adminA).then(r=>r.json());
+  const win=JSON.stringify({tipo:'PC',nombre:'PC-RECOLECTOR',sistema_operativo:'Windows 11',
+    serie:'SERIE-WIN-0100',ram_gb:16,almacenamiento_total_gb:512,marca:'Acer',gpu:null});
+  assert.equal((await preview(win,reader)).status,403);
+  const foreign=await preview(win,adminB).then(r=>r.json());
+  assert.deepEqual(foreign.coincidencias,[]);
+  assert.equal((await preview(win,adminB,old.id)).status,404);
+  const reviewed=await preview('\uFEFF'+win).then(r=>r.json());
+  assert.equal(reviewed.activo.id,old.id);
+  assert.equal((await confirm(reviewed.token,['ram_gb'],adminB)).status,403);
+  assert.equal((await confirm(reviewed.token,['responsable'])).status,400);
+  assert.equal((await confirm(reviewed.token,['ram_gb','almacenamiento_total_gb'])).status,200);
+  assert.equal((await confirm(reviewed.token,['marca'])).status,409);
+  const imported=await byName(oldFixture.nombre);
+  assert.equal(imported.id,old.id);
+  assert.equal(imported.ram_gb,16);
+  assert.equal(imported.almacenamiento_total_gb,512);
+  assert.equal(imported.espacio,oldFixture.espacio);
+  assert.equal(imported.responsable,'Ana');
+  assert.equal(imported.proveedor,oldFixture.proveedor);
+  assert.equal(imported.fin_garantia,oldFixture.fin_garantia);
+  assert.equal(imported.marca,null);
+  const unchanged=await preview(JSON.stringify({...JSON.parse(win),nombre:oldFixture.nombre,marca:null})).then(r=>r.json());
+  assert.equal((await confirm(unchanged.token,[]).then(r=>r.json())).cambios,0);
+  assert.equal((await byName(oldFixture.nombre)).version,imported.version);
+  const importHistory=await request('/api/activos/'+old.id+'/historial','GET',null,reader).then(r=>r.json());
+  assert.equal(importHistory[0].accion,'importacion_json');
+  assert.equal(importHistory[0].autor_id,work.tecnico_id);
+  const linux={nombre:'PC Linux',tipo:'PC',serie:'System Serial Number',ram_gb:8,
+    sistema_operativo:'Linux',almacenamiento_total_gb:256};
+  const linuxReview=await preview(JSON.stringify(linux)).then(r=>r.json());
+  assert.deepEqual(linuxReview.coincidencias,[]);
+  assert.equal(linuxReview.borrador.serie,undefined);
+  assert.equal((await request('/api/activos','POST',{...linuxReview.borrador,estado:'Activo',
+    token_importacion:linuxReview.alta},technician)).status,201);
+  assert.equal((await request('/api/activos','POST',{...linuxReview.borrador,estado:'Activo',
+    token_importacion:linuxReview.alta},technician)).status,409);
+  await request('/api/activos','POST',{...oldFixture,nombre:'Coincidencia código',serie:'SERIE-COD-2',
+    codigo_inventario:'PC-0200'},adminA);
+  const ambiguous=await preview(JSON.stringify({...JSON.parse(win),codigo_inventario:'PC-0200'})).then(r=>r.json());
+  assert.equal(ambiguous.coincidencias.length,2);
+  assert.equal(ambiguous.activo,null);
+  assert.equal(ambiguous.alta,false);
+  const filtered=await request('/api/exportaciones/filtrados?location=Aula%20de%20importaci%C3%B3n','GET',null,reader);
+  assert.equal(filtered.status,200);
+  assert.match(filtered.headers.get('content-disposition'),/filtrados-\d{4}-\d{2}-\d{2}\.csv/);
+  const filteredRows=parseReport(await filtered.text());
+  assert.ok(filteredRows.some(r=>r.Equipo==='PC de inventario' && r['RAM (GB)']==='16'));
+  assert.ok(filteredRows.every(r=>r['Aula o sala']==='Aula de importación'));
+  const protectedCSV=await request('/api/exportaciones/filtrados?location=Aula%20de%20importaci%C3%B3n','GET',null,adminB).then(r=>r.text());
+  assert.match(protectedCSV,/Código de inventario/);
+  assert.deepEqual(parseReport(protectedCSV),[]);
+  const sharedReport=parseReport(await request('/api/exportaciones/costes-licencias','GET',null,reader).then(r=>r.text()));
+  assert.deepEqual(sharedReport.filter(r=>r.Producto==='Herramienta compartida')
+    .map(r=>r['Equivalente mensual real (EUR)']).sort(),['5,00','5,01']);
+  assert.ok(parseReport(await request('/api/exportaciones/intervenciones','GET',null,reader).then(r=>r.text()))
+    .some(r=>r['Coste real (EUR)']==='25,35' && r['Estado registrado']==='Resuelta'));
+  await ops('/certificados','POST',{nombre:'Certificado caducado',dominio:'caducado.example',vencimiento:'2026-01-01'});
+  const exportAlerts=parseReport(await request('/api/exportaciones/caducidades','GET',null,reader).then(r=>r.text()));
+  assert.ok(exportAlerts.some(r=>r.Elemento==='Certificado caducado' && /^-\d+$/.test(r['Días restantes'])));
   const audit=await (await request('/api/auditoria','GET',null,adminA)).json();
   assert.ok(audit.some(e=>e.autor_id===adminId && e.accion==='alta'));
 });

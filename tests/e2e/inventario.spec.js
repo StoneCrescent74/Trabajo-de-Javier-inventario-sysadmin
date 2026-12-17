@@ -1,3 +1,5 @@
+const Papa = require('papaparse');
+const parseCSV = source => Papa.parse(source,{header:true,delimiter:';',skipEmptyLines:true}).data;
 const { randomUUID } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const { test, expect } = require('@playwright/test');
@@ -108,10 +110,10 @@ test('descarga un CSV con los datos del inventario', async ({ page }) => {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar CSV' }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('inventario.csv');
+  expect(download.suggestedFilename()).toMatch(/^inventario-\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = await readFile(await download.path(), 'utf8');
-  expect(csv).toContain('nombre,tipo,ip,sistema_operativo,estado');
-  expect(csv).toContain(`${assetName},Servidor,192.0.2.10,Linux,En mantenimiento`);
+  expect(parseCSV(csv)).toEqual([expect.objectContaining({Equipo:assetName,'Tipo de equipo':'Servidor',
+    'Dirección IP':'192.0.2.10','Sistema operativo':'Linux','Estado operativo':'En mantenimiento'})]);
 });
 
 test('aísla los equipos entre usuarios y bloquea operaciones cruzadas', async ({ page, browser }) => {
@@ -185,7 +187,7 @@ test('traslado y ampliación con el mismo identificador', async ({ page }) => {
   await expect(page.locator('#history')).toContainText('espacio: 101 → 102');
   await expect(page.locator('#history')).toContainText('ram_gb: 8 → 16');
   const csv = await page.request.get('/api/activos/exportar');
-  expect(await csv.text()).toContain('Firefox | 128,Norte,0,102');
+  expect(parseCSV(await csv.text())[0]).toMatchObject({'Software instalado':'Firefox | 128',Edificio:'Norte',Planta:'0','Aula o sala':'102'});
 });
 
 test('reutiliza una sala y compara dos perfiles', async ({ page }) => {
@@ -283,7 +285,7 @@ test('sugiere país, región y localidad, persiste y exporta la ubicación', asy
   await page.getByText('Guardar cambios').click();
   await expect(row).toContainText('Córdoba');
   const csv = await page.request.get('/api/activos/exportar');
-  expect(await csv.text()).toContain('España,Andalucía,Córdoba');
+  expect(parseCSV(await csv.text())[0]).toMatchObject({País:'España',Región:'Andalucía',Localidad:'Córdoba'});
   await row.getByText('Historial').click();
   await expect(page.locator('#history')).toContainText('localidad: Sevilla → Córdoba');
 });
@@ -314,7 +316,8 @@ test('importación, verificación, preparación y recuperación', async ({page})
   await page.locator('.tabs a[href="#informe"]').click();
   const download=page.waitForEvent('download');
   await page.locator('#save-report').click();
-  expect(await readFile(await (await download).path(),'utf8')).toContain('"Mesa-4","B201","Cumple"');
+  expect(parseCSV(await readFile(await (await download).path(),'utf8'))).toEqual([
+    expect.objectContaining({Equipo:'Mesa-4',Destino:'B201',Resultado:'Cumple'})]);
   await page.locator('.tabs a[href="#equipos"]').click();
   await row.getByText('Ficha').click();
   await expect(page.locator('#history')).toContainText('Vigente');
@@ -479,9 +482,10 @@ test('compara el caso ASIR de 20 puestos y descarga sus datos técnicos', async 
   const download = page.waitForEvent('download');
   await page.getByRole('button',{name:'Descargar comparación CSV'}).click();
   const csv = await readFile(await (await download).path(),'utf8');
-  expect(csv).toContain('"ASIR 20","20","20","0","100"');
-  expect(csv).toContain('"ASIR-20"');
-  expect(csv).toContain('"VirtualBox"');
+  const records = parseCSV(csv);
+  expect(records).toContainEqual(expect.objectContaining({Aula:'ASIR 20',Registro:'Resumen',Programas:'VirtualBox',
+    'Puestos compatibles y disponibles':'20','Puestos que faltan':'0'}));
+  expect(records).toContainEqual(expect.objectContaining({Equipo:'ASIR-20',Resultado:'Compatible'}));
   await page.getByRole('button',{name:'Limpiar requisitos'}).click();
   await expect(page.locator('#comparison-results')).toBeEmpty();
 });
@@ -517,6 +521,49 @@ test('persiste una reparación y una licencia tras recargar', async ({page}) => 
   await page.reload();
   await page.getByRole('button',{name:'Licencias',exact:true}).click();
   await expect(page.locator('#operations-results')).toContainText('PC de reparación');
+});
+
+test('revisa una mejora de hardware y descarga solo el aula filtrada', async ({page}) => {
+  await registerAndLogin(page, uniqueEmail('importacion'));
+  const origin=new URL(page.url()).origin;
+  const create=(data)=>page.request.post('/api/activos',{headers:{Origin:origin},data});
+  const fixture={nombre:'PC de Álvaro',tipo:'PC',estado:'Activo',sistema_operativo:'Windows 11',
+    serie:'ASIR-480-J',ram_gb:8,almacenamiento_total_gb:256,espacio:'Aula Ñ',responsable:'Álvaro'};
+  const created=await create(fixture);
+  expect(created.status()).toBe(201);
+  const original=await created.json();
+  expect((await create({...fixture,nombre:'PC externo',serie:'ASIR-490-X',espacio:'Otro lugar'})).status()).toBe(201);
+  await page.reload();
+  await page.locator('.tabs a[href="#ficha"]').click();
+  await page.locator('#import summary').click();
+  await page.locator('#json-file').setInputFiles({
+    name:'equipo.json',mimeType:'application/json',buffer:Buffer.from('\uFEFF'+JSON.stringify({
+      nombre:'Nombre del recolector',tipo:'PC',serie:'ASIR-480-J',ram_gb:16,almacenamiento_total_gb:512,
+      sistema_operativo:'Windows 11',gpu:''})),
+  });
+  await expect(page.locator('#import-match')).toContainText('PC de Álvaro');
+  await expect(page.locator('#import-rows')).toContainText('256');
+  await expect(page.locator('#import-rows')).toContainText('512');
+  await page.getByRole('checkbox',{name:'Aplicar RAM (GB)',exact:true}).check();
+  await page.getByRole('checkbox',{name:'Aplicar Capacidad total (GB)',exact:true}).check();
+  await expect(page.getByRole('checkbox',{name:'Aplicar GPU',exact:true})).toBeDisabled();
+  await page.getByRole('button',{name:'Confirmar actualización'}).click();
+  await expect(page.locator('#list-feedback')).toContainText('Actualización registrada');
+  const asset = page.locator('#asset-rows tr').filter({hasText:'PC de Álvaro'});
+  await expect(asset).toHaveAttribute('data-id',String(original.id));
+  await asset.getByRole('button',{name:'Historial'}).click();
+  await expect(page.locator('#history')).toContainText('Importación JSON · Autor usuario #');
+  await expect(page.locator('#history')).toContainText('ram_gb: 8 → 16');
+  await page.locator('#history button').click();
+  await page.getByLabel('Filtrar por lugar').fill('Aula Ñ');
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar resultados filtrados'}).click();
+  const file=await download;
+  expect(file.suggestedFilename()).toMatch(/^filtrados-/);
+  const bytes=await readFile(await file.path());
+  expect(bytes.subarray(0,3).toString('hex')).toBe('efbbbf');
+  expect(parseCSV(bytes.toString('utf8'))).toEqual([expect.objectContaining({Equipo:'PC de Álvaro',
+    'RAM (GB)':'16','Capacidad total (GB)':'512','Aula o sala':'Aula Ñ',Responsable:'Álvaro'})]);
 });
 
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {

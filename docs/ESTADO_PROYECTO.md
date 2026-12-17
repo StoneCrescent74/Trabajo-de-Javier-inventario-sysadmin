@@ -79,7 +79,8 @@ Playwright necesitó mover al final la prueba que agota el límite de acceso. La
 - Fase 4 — mantenimiento, licencias, certificados, garantías y costes implementados y probados localmente.
 - Fase 5 — importación JSON selectiva y exportaciones CSV implementadas y probadas localmente.
 - Fase 6 — panel operativo y experiencia de usuario implementados y probados localmente.
-- Fases posteriores — pendientes de autorización y ejecución. Incluyen mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
+- Fase 7 — importación masiva, etiquetas, estimaciones, CI, formatos adicionales y renovación.
+- Fases posteriores — pendientes de autorización y ejecución. Incluyen auditoría, documentación, despliegue autorizado y evaluación.
 
 ## Errores conocidos y límites
 
@@ -270,4 +271,60 @@ Las evidencias están fuera del repositorio en `../../outputs/fase-6/antes` y `.
 
 La paginación de las tablas es local y el servidor todavía lee el conjunto del inventario y de operaciones para el resumen. No se midió el rendimiento con un inventario masivo. La validación visual se realizó en Chrome con tamaños emulados. Quedan sin comprobar otros navegadores, lectores de pantalla y dispositivos físicos. El modo oscuro opcional se ha aplazado. La prueba de publicación en modo simulación sigue solicitando credenciales de GitHub. Se conserva el historial en una copia Git independiente. No se ha desplegado ni modificado main.
 
-Revisar el panel de demostración. La Fase 7 queda pendiente de autorización expresa.
+## Fase 7 — mejoras empresariales
+
+Rama `fase-7-mejoras` basada en `4390fa3`. Se mantienen la aplicación sin framework, el menú de la Fase 6 y los permisos anteriores. Todas las consultas usan la organización de la sesión.
+
+### Importación de equipos
+
+En **Importar datos → Importar varios equipos desde CSV**, técnicos y administradores pueden descargar la plantilla, revisar un archivo y descargar los errores. El formato admite UTF-8 con o sin BOM, comas, punto y coma o tabuladores, comillas y hasta 500 registros de datos y 500 000 bytes. Son obligatorias las columnas Equipo, Tipo de equipo, Sistema operativo y Estado operativo. Se admiten las columnas del CSV de inventario. Los ID y verificaciones de origen no se trasladan.
+
+Un archivo ilegible o con estructura de cabecera incorrecta se rechaza. Los errores de fila se presentan con número de registro lógico, contando la cabecera como 1. Se comprueban nombre, código, IP y serie fiable frente a las filas válidas del lote y los activos de la organización, incluidos archivados. Se omiten todos los registros en conflicto. La confirmación explícita crea únicamente las filas válidas y nunca actualiza fichas anteriores.
+
+La revisión se firma durante 15 minutos para el archivo, usuario, organización y resultados. Al confirmar, el servidor repite la validación en una transacción con bloqueo por organización. Si cambia el resultado, hay que revisar de nuevo. La migración 008 incorpora una huella única de la revisión a `eventos_organizacion`. Se auditan el autor y los recuentos. Los nuevos equipos conservan su propio historial de alta.
+
+### Etiquetas
+
+La ficha permite imprimir un activo. En Equipos se pueden marcar hasta 50 para una hoja A4. El QR local contiene solo el origen y la ruta protegida `/q/ID`. Tras el login se acepta exclusivamente un identificador numérico y se vuelve a comprobar el acceso a la ficha sin archivar. El nombre y el código se imprimen fuera del QR.
+
+Configurar `QR_BASE_URL` con el origen HTTPS del inventario antes de imprimir etiquetas definitivas. En producción, si falta, se intenta usar `RENDER_EXTERNAL_URL`. En pruebas se usa localhost y el puerto local. Estas etiquetas de prueba son temporales y no sirven para otro dispositivo. Se utiliza qrcode 1.5.4 y se comprueba la decodificación con jsQR 1.4.0 en pruebas.
+
+### Presupuesto y planificación
+
+- **Preparación → Comparar aulas → Presupuesto orientativo** utiliza los requisitos del comparador. El alcance es toda la ubicación, incluidos equipos físicos activos sin puesto. No se incluyen virtuales, archivados ni equipos inactivos. No es un cálculo del mínimo de compras para cubrir solo el déficit de puestos.
+- Se presupuesta una unidad por equipo y categoría. Tipo y capacidad de disco comparten sustitución. Instalación y actualización forman un paquete de software. Liberar espacio se valora como trabajo separado. Los precios se escriben en euros y se calculan con céntimos enteros. Si faltan precios o datos por comprobar, se muestra un importe parcial conocido o pendiente. El CSV vuelve a calcular sobre los datos vigentes. No se modifica la contabilidad ni se garantiza compatibilidad física.
+- **Equipos → Planificar la renovación** considera toda la organización sin archivo. Se pueden cambiar los umbrales iniciales de 5 años de antigüedad, ciclo de 6 años desde compra, 90 días de antelación y 2 averías no canceladas. El umbral de mantenimiento real es opcional. Se incluyen garantías vencidas y datos por revisar. El 29 de febrero se ajusta al 28 en años no bisiestos. El ciclo es un escenario configurable, no una fecha de sustitución aprobada. Se muestran motivos y se permite descargar CSV.
+- **Informes CSV** añade JSON y Markdown para el resumen filtrado. **Avisos internos** ofrece ambos formatos con los filtros de tipo y estado. Se proyectan solo campos de informe y se codifica la puntuación de los datos en Markdown para impedir inyección de enlaces, etiquetas o filas. CSV continúa como formato principal.
+
+### Commits y archivos relevantes
+
+- `792d475` — `src/bulk-csv.js`, `public/lotes.js` y `src/migrations/008_revision_csv.sql`.
+- `6d44e90` — `src/labels.js`, `public/print.js`, autenticación, ficha y selección de etiquetas.
+- `52a9741` — `src/budget.js`, comparador, API y exportación de presupuestos.
+- `1e40319` — `.github/workflows/ci.yml` con permisos de lectura, Node 24, npm ci, PostgreSQL 16 temporal y Playwright. Configurado para repositorio público, sin secretos de producción ni despliegue.
+- `4a66f68` — `src/reports.js`, `src/export-routes.js` y `public/informes.js`.
+- `df20892` — Pruebas adicionales de servidor, integración y navegador.
+- `a834494` — Huella de revisión, validación de filas y de URL de etiquetas.
+- `0abebba` — Lectura de resultados en móvil y capturas automatizadas.
+
+### Verificación de la Fase 7
+
+El 17 de diciembre de 2026 se ejecutaron primero las 62 pruebas existentes sin modificar y todas pasaron. Se añadieron pruebas sin retirar las anteriores. Para la ejecución final se instaló el archivo de bloqueo con npm ci en un directorio limpio y se cotejaron los archivos de código, pruebas y configuración con la rama. Se usaron PostgreSQL 16.16 local y Chrome local con Playwright. Las bases creadas por las pruebas se conservan.
+
+| Ejecución final | Aprobadas | Fallidas | Omitidas |
+| --- | ---: | ---: | ---: |
+| npm run test:cliente | 10 | 0 | 0 |
+| npm run test:servidor | 32 | 0 | 0 |
+| npm run test:integracion | 3 | 0 | 0 |
+| npm run test:e2e -- --workers=1 --reporter=list | 30 | 0 | 0 |
+| Total | 75 | 0 | 0 |
+
+La integración cuenta la prueba original y dos subpruebas. Se verificaron, entre otros casos, el reenvío simultáneo de una revisión con respuestas 201 y 409, el rechazo de cambios entre revisión y alta, los tres roles, la separación de organizaciones, los informes y la conservación de fichas. Se decodificó una etiqueta real desde el navegador y se inició sesión para volver a la ficha. Para dos equipos con ampliación de RAM a 25,15 € y sustitución de disco a 70,20 €, el CSV y la vista mostraron 190,70 €. No se duplicó el disco al cambiar capacidad y tipo.
+
+Las evidencias locales se guardan fuera del repositorio en `../../outputs/fase-7/`. Hay diez capturas de escritorio y móvil, un PDF de impresión A4 y el registro de pruebas. Para repetir las capturas se puede definir EVIDENCIAS_7 con una carpeta de salida al ejecutar Playwright. Los datos son sintéticos.
+
+### Pendientes y siguiente paso
+
+El workflow está preparado y el YAML se ha leído localmente. No se ha ejecutado en GitHub. La simulación de publicación solicitó credenciales y no se subieron cambios. Se genera una copia Git independiente con todas las ramas locales. La impresión se validó en PDF, sin impresora física ni cámara de teléfono. La URL pública y las etiquetas definitivas quedan para un entorno autorizado. Sigue pendiente la ejecución nativa del recolector de Windows y la validación en otros navegadores.
+
+Se recomienda cerrar el alcance funcional y revisar la aplicación personalmente antes de continuar con las pruebas y la seguridad. La Fase 8 requiere autorización expresa. No se ha modificado main ni se ha desplegado en Render.

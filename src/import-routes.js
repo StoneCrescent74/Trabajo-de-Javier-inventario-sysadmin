@@ -130,7 +130,7 @@ function installImportRoutes(app,pool,permission,secret) {
     if (!Array.isArray(keys) || keys.some(key=>!technical.includes(key)) || new Set(keys).size!==keys.length)
       fail(400,'Selección de campos inválida.');
     const updated=await withOrganization(pool,req.session.userId,'editar',async(db,org)=>{
-      const {rows:[current]}=await db.query(`SELECT ${assetProjection} FROM activos WHERE id=$1 AND organizacion_id=$2 AND NOT archivado`,
+      const {rows:[current]}=await db.query(`SELECT ${assetProjection} FROM activos WHERE id=$1 AND organizacion_id=$2 AND NOT archivado FOR UPDATE`,
         [token.asset,org]);
       if (!current) fail(404,'Equipo no disponible.');
       if (current.version!==token.version) fail(409,'El equipo cambió. Vuelve a previsualizar y revisar las diferencias.');

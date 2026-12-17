@@ -264,10 +264,10 @@ function refresh() {
   }
 }
 
-function describeChange({ fecha, antes, despues, traslado, autor_id, accion }) {
+function describeChange({ fecha, antes, despues, traslado, autor_id, autor, accion }) {
   const date = new Date(fecha).toLocaleString('es-ES');
   const changes = [];
-  if (accion === 'importacion_json') changes.push('Importación JSON · Autor usuario #' + autor_id);
+  if (accion === 'importacion_json') changes.push('Importación JSON · Autor usuario #' + autor_id + (autor ? ' · ' + autor : ''));
   if (traslado) {
     const place = entry => (entry.lugar || 'Sin ubicación') + (entry.numero === null ? '' : ' · Puesto ' + entry.numero);
     changes.push('Traslado · ' + place(traslado.origen) + ' → ' + place(traslado.destino));

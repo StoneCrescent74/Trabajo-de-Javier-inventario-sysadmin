@@ -237,8 +237,8 @@ app.put('/api/activos/:id', ...permission('editar'), async (req, res) => {
 app.get('/api/activos/:id/historial', ...permission('consultar'), async (req, res) => {
   const id = parseAssetId(req.params.id);
   if (!id) return res.sendStatus(400);
-  const result = await pool.query(`SELECT h.fecha,h.antes,h.despues,h.autor_id,h.accion,h.traslado
-    FROM historial h JOIN activos a ON a.id=h.activo_id
+  const result = await pool.query(`SELECT h.fecha,h.antes,h.despues,h.autor_id,h.accion,h.traslado,u.email AS autor
+    FROM historial h JOIN activos a ON a.id=h.activo_id LEFT JOIN usuarios u ON u.id=h.autor_id
     WHERE a.id=$1 AND a.organizacion_id=$2 ORDER BY h.id DESC`, [id,req.member.organizacion_id]);
   res.json(result.rows);
 });

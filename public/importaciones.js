@@ -90,6 +90,10 @@ importInput.onchange=()=>{
   const file=importInput.files[0];
   if (!file) return;
   clearImport();
+  if (file.size>100000) {
+    setFormMessage('El archivo supera el límite de 100 KB.');
+    return;
+  }
   importFile=file;
   previewImport();
 };

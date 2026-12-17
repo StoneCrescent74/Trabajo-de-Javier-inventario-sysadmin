@@ -67,10 +67,3 @@ async function loadAudit(reset) {
 }
 document.querySelector('#audit-load').onclick = () => loadAudit(true);
 document.querySelector('#audit-more').onclick = () => loadAudit(false);
-document.querySelector('.tabs a[href="#administracion"]').addEventListener('click', () => {
-  loadMembers().catch(error => { adminFeedback.textContent = error.message; });
-});
-userReady.then(() => {
-  showSection(location.hash.slice(1), false);
-  if (location.hash === '#administracion') return loadMembers();
-}).catch(() => {});

@@ -166,12 +166,25 @@ moveConfirm.onclick = async () => {
     locationFeedback.textContent = 'Traslado registrado.';
   } catch (error) { locationFeedback.textContent = error.message; }
 };
-document.addEventListener('mostrar-ubicaciones', async () => {
+document.addEventListener('mostrar-ubicaciones', async event => {
   try {
     await loadAssets();
     moveRows.replaceChildren();
     clearPreview();
     await loadLocations();
+    if(event.detail==='trasladar' && !moveForm.hidden) moveForm.scrollIntoView();
+    if(event.detail==='libres'){
+      const box=byId('vacancies');
+      box.replaceChildren(element('h3','Puestos libres por ubicación'));
+      let total=0;
+      for(const room of locations){
+        const used=new Set(room.equipos.map(a=>a.puesto));
+        const free=[];
+        for(let i=1;i<=room.filas*room.columnas;i++) if(!used.has(i)) free.push(room.primer_puesto+i-1);
+        if(free.length) box.append(element('p',roomName(room)+' · '+free.length+' libres · '+free.join(', ')));
+        total+=free.length;
+      }
+      box.append(element('strong',total+' puestos libres en planos configurados'));
+    }
   } catch (error) { locationFeedback.textContent = error.message; }
 });
-if (location.hash === '#ubicaciones') document.dispatchEvent(new Event('mostrar-ubicaciones'));

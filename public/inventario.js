@@ -12,10 +12,11 @@ let currentUser = null;
 const userReady = fetch('/api/me').then(async response => {
   if (!response.ok || response.redirected) throw new Error('Inicia sesión de nuevo.');
   currentUser = await response.json();
-  document.querySelector('#identity').textContent = currentUser.nombre + ' · ' + currentUser.rol;
-  document.querySelector('.tabs a[href="#ficha"]').hidden = currentUser.rol === 'Lector';
-  document.querySelector('.tabs a[href="#archivo"]').hidden = currentUser.rol !== 'Administrador';
-  document.querySelector('.tabs a[href="#administracion"]').hidden = currentUser.rol !== 'Administrador';
+  const org=document.createElement('strong');
+  org.textContent=currentUser.nombre;
+  document.querySelector('#identity').append(org,'Usuario #'+currentUser.usuario_id+' · '+currentUser.rol);
+  document.querySelectorAll('[data-write]').forEach(el=>el.hidden=currentUser.rol==='Lector');
+  document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=currentUser.rol!=='Administrador');
   return currentUser;
 });
 
@@ -102,7 +103,7 @@ async function loadAssets() {
     updatePanel();
     refresh();
   } catch (error) {
-    listFeedback.textContent = error.message;
+    listFeedback.textContent = 'No se pudieron cargar los equipos. Recarga la página.';
     assetRows.replaceChildren();
   }
 }
@@ -120,6 +121,8 @@ assetForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   setFormMessage('');
 
+  if (submitButton.disabled) return;
+  submitButton.disabled=true;
   const asset = Object.fromEntries(new FormData(assetForm));
   const isEditing = editingAssetId !== null;
   if (isEditing) asset.version = editingVersion;
@@ -145,7 +148,8 @@ assetForm.addEventListener('submit', async (event) => {
     }
   } catch (error) {
     setFormMessage(error.message);
-  }
+    formFeedback.scrollIntoView({block:"center"});
+  } finally {submitButton.disabled=false;}
 });
 
 assetRows.addEventListener('click', async (event) => {
@@ -237,16 +241,19 @@ const search = document.querySelector('#search');
 search.addEventListener('input', refresh);
 
 function inventoryFilters() {
-  return Object.fromEntries([...search.querySelectorAll('input')].map(input=>[input.name,input.value]));
+  return {...panelFilter,...Object.fromEntries([...search.querySelectorAll('input')].map(input=>[input.name,input.value]))};
 }
 
-function refresh() {
+let panelFilter={};
+function refresh(event) {
+  if(event) saveFilters();
   const query = inventoryFilters();
   const check = document.querySelector('#revision').value;
   const visible = filterAssets(inventory, statusFilter.value, query).filter(a =>
     !check || (check === 'Pendientes' ? revision(a) !== 'Vigente' : revision(a) === check));
   document.querySelector('#matches').textContent = visible.length + ' de ' + inventory.length;
   renderAssets(visible);
+  tableControls(assetRows.closest("table"));
   const container = document.querySelector('#rooms');
   container.replaceChildren();
   for (const [name, room] of groupRooms(visible)) {
@@ -285,6 +292,7 @@ function describeChange({ fecha, antes, despues, traslado, autor_id, autor, acci
 
 async function showHistory(id) {
   const dialog = document.querySelector('#history');
+  byId('profile').replaceChildren();
   try {
     const response = await fetch('/api/activos/' + id + '/historial');
     if (!response.ok) throw new Error();

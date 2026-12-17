@@ -8,6 +8,7 @@ const opsStates = ['Pendiente','En curso','En espera','Resuelta','Cancelada'];
 const opsPriorities = ['Baja','Media','Alta','Urgente'];
 const opsExpiry = ['Caducado','Crítico','Próximo','Preventivo','Vigente','Sin caducidad','Fecha desconocida'];
 let opsData;
+let opsParams={};
 let opsView = 'intervenciones';
 let selectedMaintenanceAsset = '';
 
@@ -68,6 +69,7 @@ function opsTable(headers, rows) {
     cell.textContent = 'Sin registros para esta consulta.';
   }
   wrapper.append(table);
+  tableControls(table);
   return wrapper;
 }
 
@@ -130,6 +132,7 @@ function editOps(title,url,method,fields,buttons = []) {
     try {
       await adminRequest(event.submitter.dataset.url,event.submitter.dataset.method,data);
       opsDialog.close();
+      await loadAssets();
       if (await refreshOperations(false)) opsFeedback.textContent = 'Cambios guardados.';
     } catch (error) { feedback.textContent = error.message; }
     finally { allButtons.forEach(button=>{button.disabled=false;}); }
@@ -237,16 +240,8 @@ function renderInterventions() {
   function paint() {
     const f = filters.elements;
     selectedMaintenanceAsset = f.activo_id.value;
-    const records = opsData.intervenciones.filter(row=>{
-      const closed = ['Resuelta','Cancelada'].includes(row.estado);
-      return (!f.seguimiento.value || (f.seguimiento.value==='Cerradas')===closed) &&
-        (!f.activo_id.value || String(row.activo_id)===f.activo_id.value) &&
-        (!f.tecnico_id.value || String(row.tecnico_id)===f.tecnico_id.value) &&
-        (!f.prioridad.value || row.prioridad===f.prioridad.value) &&
-        (!f.desde.value || row.fecha>=f.desde.value) && (!f.hasta.value || row.fecha<=f.hasta.value) &&
-        (!f.recurrentes.checked || (row.clase==='Avería' && row.estado!=='Cancelada' &&
-          opsData.activos.some(a=>a.id===row.activo_id && a.averias>=2)));
-    });
+    const criteria=Object.fromEntries(new FormData(filters));
+    const records=opsData.intervenciones.filter(row=>workMatches(row,criteria,opsData.activos));
     const rows = records.map(row=>[
       row.fecha,row.activo,row.titulo,row.clase,row.estado,row.prioridad,row.tecnico || 'Sin asignar',
       opsMoney(row.coste_estimado),opsMoney(row.coste_real),rowActions(
@@ -261,7 +256,7 @@ function renderInterventions() {
       'Estimado','Real','Acciones'],rows));
     if (canEditInterventions() && opsData.activos.some(a=>!a.archivado)) opsResults.prepend(opsButton('Nueva intervención',()=>interventionEditor()));
   }
-  filters.oninput=paint;
+  bindOpsFilters(filters,paint);
   paint();
 }
 
@@ -279,10 +274,29 @@ async function releaseLicense(license,asset) {
     await refreshOperations(false);
   } catch (error) { opsFeedback.textContent=error.message; }
 }
+function bindOpsFilters(filters,paint) {
+  for(const field of filters.elements) {
+    if(!Object.hasOwn(opsParams,field.name)) continue;
+    if(field.type==='checkbox') field.checked=Boolean(opsParams[field.name]);
+    else field.value=opsParams[field.name];
+  }
+  const route=opsView==='intervenciones'?'operaciones':opsView;
+  filters.append(opsButton('Limpiar filtros',()=>showSection(route)));
+  filters.oninput=()=>{
+    opsParams=Object.fromEntries(new FormData(filters));
+    history.replaceState(null,'','#'+route+'?'+new URLSearchParams(opsParams));
+    paint();
+  };
+}
+
 function renderLicenses() {
+  const filters=element('form');
+  filters.append(opsField('Plazas','plazas','',{values:[['','Todas'],['disponibles','Libres con límite'],['asignadas','Asignadas']]}));
+  opsFilters.append(filters);
+  bindOpsFilters(filters,renderOperations);
   if (canManageOperations()) opsResults.append(opsButton('Registrar licencia',()=>licenseEditor()));
   opsResults.append(opsTable(['Producto','Tipo','Compradas','Asignadas','Disponibles','Responsable','Próxima renovación','Equipos asociados','Acciones'],
-    opsData.licencias.map(row=>{
+    opsData.licencias.filter(row=>seatMatches(row,opsParams)).map(row=>{
       const associated = document.createElement('div');
       for (const asset of row.equipos) {
         const line = document.createElement('p');
@@ -322,8 +336,8 @@ function renderNotices() {
   filters.onsubmit=event=>event.preventDefault();
   opsFilters.append(filters);
   function paint() {
-    const {tipo,estado}=filters.elements;
-    const notices=opsData.avisos.filter(row=>(!tipo.value || row.tipo===tipo.value) && (!estado.value || row.estado===estado.value));
+    const criteria=Object.fromEntries(new FormData(filters));
+    const notices=opsData.avisos.filter(row=>noticeMatches(row,criteria));
     const date=document.createElement('p');
     date.textContent='Fecha de referencia · '+opsData.hoy+' (Europe/Madrid)';
     opsResults.replaceChildren(date,opsTable(['Tipo','Elemento','Vencimiento','Días restantes','Estado'],notices.map(row=>{
@@ -334,7 +348,7 @@ function renderNotices() {
       return [row.tipo,row.nombre,row.vencimiento,row.dias,status];
     })));
   }
-  filters.oninput=paint;
+  bindOpsFilters(filters,paint);
   paint();
 }
 function acquisitionEditor(row) {
@@ -379,6 +393,11 @@ function renderOperations() {
   opsFilters.replaceChildren();
   opsResults.replaceChildren();
   opsViews[opsView]();
+  if(opsView!=='costes') opsFilters.append(opsButton('Descargar CSV',async()=>{
+    const report=({intervenciones:'mantenimiento',avisos:'caducidades'})[opsView]||opsView;
+    try { await downloadCSV('/api/exportaciones/'+report+'?'+new URLSearchParams(opsParams)); }
+    catch(error) {opsFeedback.textContent=error.message;}
+  }));
 }
 async function refreshOperations(announce=true) {
   try {
@@ -394,15 +413,8 @@ async function refreshOperations(announce=true) {
   }
 }
 function openMaintenance(assetId) {
-  selectedMaintenanceAsset=String(assetId);
-  opsView='intervenciones';
-  showSection('operaciones');
+  showSection('operaciones?activo_id='+assetId);
 }
 for (const button of document.querySelectorAll('#operations-tabs button')) {
-  button.onclick=()=>{
-    opsView=button.dataset.view;
-    opsFeedback.textContent='';
-    renderOperations();
-  };
+  button.onclick=()=>showSection(button.dataset.view==='intervenciones'?'operaciones':button.dataset.view);
 }
-document.addEventListener('mostrar-operaciones',()=>refreshOperations());

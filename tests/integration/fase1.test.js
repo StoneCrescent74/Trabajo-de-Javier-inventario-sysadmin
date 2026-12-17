@@ -164,6 +164,90 @@ test('migración y permisos de organización', async t => {
   assert.match(content,/Capacidad total sin registrar/);
   assert.match(content,/VirtualBox >= 7.10/);
   assert.doesNotMatch(await request('/api/comparacion/exportar','POST',criteria,adminB).then(r=>r.text()),/Aula 101/);
+  const ops = (path, method, data, cookie=adminA) => request('/api/operaciones'+path,method,data,cookie);
+  const work = {activo_id:winner.id,tecnico_id:members.find(m=>m.rol==='Tecnico').id,titulo:'Diagnóstico',
+    descripcion:'Comprobar ventilación',estado:'Pendiente',prioridad:'Alta',clase:'Avería',fuera_servicio:true,
+    fecha:'2026-12-17',coste_estimado:'0.00',coste_real:null};
+  const getWork = async (data, cookie=technician) => {
+    const response=await ops('/intervenciones','POST',data,cookie);
+    assert.equal(response.status,201);
+    return response.json();
+  };
+  assert.equal((await ops('/intervenciones','POST',work,reader)).status,403);
+  assert.equal((await ops('/intervenciones','POST',{...work,tecnico_id:null},adminB)).status,404);
+  assert.equal((await ops('/intervenciones','POST',{...work,tecnico_id:adminId+1},adminA)).status,404);
+  const one=await getWork(work);
+  const two=await getWork({...work,titulo:'Reparación adicional',estado:'En espera',coste_real:'25.35'});
+  assert.equal((await byName(winner.nombre)).estado,'En mantenimiento');
+  const currentAsset=await byName(winner.nombre);
+  assert.equal((await request('/api/activos/'+winner.id,'PUT',{...asset,nombre:winner.nombre,
+    direccion_ip:currentAsset.direccion_ip,version:currentAsset.version,estado:'Activo'},adminA)).status,409);
+  assert.equal((await ops('/intervenciones/'+one.id,'PUT',{...work,estado:'En curso'},technician)).status,200);
+  assert.equal((await ops('/intervenciones/'+one.id,'PUT',{...work,estado:'Resuelta'},technician)).status,200);
+  assert.equal((await byName(winner.nombre)).estado,'En mantenimiento');
+  assert.equal((await ops('/intervenciones/'+two.id,'PUT',{...work,titulo:'Reparación adicional',estado:'Resuelta',coste_real:'25.35'},technician)).status,200);
+  assert.equal((await byName(winner.nombre)).estado,'Activo');
+  const repairs=await ops('/historial/intervenciones/'+one.id,'GET',null,reader).then(r=>r.json());
+  assert.deepEqual(repairs.map(event=>event.despues.estado),['Resuelta','En curso','Pendiente']);
+  assert.ok(repairs.every(event=>event.autor==='tecnico@example.test'));
+  const three=await getWork({...work,activo_id:loser.id,titulo:'Caso baja'});
+  const otherAsset=await byName(loser.nombre);
+  const update=await request('/api/activos/'+loser.id,'PUT',{...asset,nombre:loser.nombre,
+    direccion_ip:otherAsset.direccion_ip,version:otherAsset.version,estado:'Baja'},adminA);
+  assert.equal(update.status,200);
+  assert.equal((await ops('/intervenciones/'+three.id,'PUT',{...work,activo_id:loser.id,titulo:'Caso baja',estado:'Cancelada'},technician)).status,200);
+  assert.equal((await byName(loser.nombre)).estado,'Baja');
+
+  const license={nombre:'Herramienta compartida',tipo:'Suscripción',plazas:2,responsable_id:adminId,
+    vencimiento:'2026-12-20',sin_caducidad:false,periodicidad:'Mensual',coste_real:'10.01',coste_estimado:'0.00'};
+  assert.equal((await ops('/licencias','POST',license,technician)).status,403);
+  const licensed=await ops('/licencias','POST',license).then(r=>r.json());
+  const licensePath='/licencias/'+licensed.id;
+  const assign=(active,cookie=adminA)=>ops(licensePath+'/asignaciones','POST',{activo_id:active},cookie);
+  assert.equal((await assign(winner.id)).status,201);
+  assert.equal((await assign(winner.id)).status,409);
+  assert.equal((await assign(loser.id)).status,201);
+  assert.equal((await assign(host.id)).status,409);
+  assert.equal((await assign(winner.id,adminB)).status,404);
+  assert.equal((await ops(licensePath,'PUT',{...license,plazas:1})).status,409);
+  const before=await ops('','GET',null,reader).then(r=>r.json());
+  assert.equal(before.licencias[0].asignadas,2);
+  assert.equal(before.licencias[0].costes.real_anual,'120.12');
+  assert.deepEqual(before.licencias[0].costes.distribucion.map(d=>d.real_mensual),['5.01','5.00']);
+  assert.equal(before.activos.find(a=>a.id===winner.id).mantenimiento_real,'25.35');
+  assert.equal(before.activos.find(a=>a.id===winner.id).averias,2);
+  assert.equal((await ops(licensePath+'/liberaciones','POST',{activo_id:loser.id})).status,200);
+  assert.equal((await assign(host.id)).status,201);
+  assert.equal((await ops(licensePath+'/renovaciones','POST',{vencimiento:'2027-12-20'})).status,200);
+  const licenseHistory=await ops('/historial/licencias/'+licensed.id,'GET',null,reader).then(r=>r.json());
+  assert.equal(licenseHistory[0].accion,'renovación');
+  assert.equal(licenseHistory[0].antes.vencimiento,'2026-12-20');
+  assert.ok(licenseHistory.some(h=>h.accion==='liberación'));
+  const permanent=await ops('/licencias','POST',{...license,nombre:'Perpetua',tipo:'Perpetua',periodicidad:'Único',
+    coste_real:null,sin_caducidad:true,vencimiento:null});
+  assert.equal(permanent.status,201);
+  const unknown=await ops('/licencias','POST',{...license,nombre:'Fecha por confirmar',vencimiento:null});
+  assert.equal(unknown.status,201);
+
+  const cert=await ops('/certificados','POST',{nombre:'Certificado de prueba',dominio:'interno.example',activo_id:winner.id,
+    vencimiento:'2026-12-16'}).then(r=>r.json());
+  assert.equal((await ops('/certificados/'+cert.id+'/renovaciones','POST',{vencimiento:'2027-12-16'})).status,200);
+  assert.equal((await ops('/certificados','POST',{nombre:'Ajeno',activo_id:winner.id},adminB)).status,404);
+  const certHistory=await ops('/historial/certificados/'+cert.id,'GET',null,reader).then(r=>r.json());
+  assert.equal(certHistory[0].antes.vencimiento,'2026-12-16');
+  assert.equal(certHistory[0].accion,'renovación');
+  assert.equal((await ops('/garantias/'+winner.id,'PUT',{vencimiento:'2026-01-02',sin_caducidad:false})).status,200);
+  assert.equal((await ops('/adquisiciones/'+winner.id,'PUT',{coste_estimado:'0',coste_real:null})).status,200);
+  const notices=await ops('/avisos','GET',null,reader).then(r=>r.json());
+  assert.ok(notices.avisos.some(row=>row.tipo==='Garantía' && row.id===winner.id && row.estado==='Caducado'));
+  assert.ok(notices.avisos.some(row=>row.nombre==='Perpetua' && row.estado==='Sin caducidad'));
+  assert.ok(notices.avisos.some(row=>row.nombre==='Fecha por confirmar' && row.estado==='Fecha desconocida'));
+  assert.equal((await ops('/garantias/'+winner.id+'/renovaciones','POST',{vencimiento:'2028-01-02',sin_caducidad:false})).status,200);
+  const warrantyHistory=await ops('/historial/garantias/'+winner.id,'GET',null,reader).then(r=>r.json());
+  assert.equal(warrantyHistory[0].antes.vencimiento,'2026-01-02');
+  const isolated=await ops('','GET',null,adminB).then(r=>r.json());
+  assert.equal(isolated.licencias.length+isolated.intervenciones.length+isolated.certificados.length,0);
+  assert.deepEqual(await ops('/historial/intervenciones/'+one.id,'GET',null,adminB).then(r=>r.json()),[]);
   const audit=await (await request('/api/auditoria','GET',null,adminA)).json();
   assert.ok(audit.some(e=>e.autor_id===adminId && e.accion==='alta'));
 });

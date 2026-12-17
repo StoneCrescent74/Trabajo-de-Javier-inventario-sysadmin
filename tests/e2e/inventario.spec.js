@@ -182,8 +182,8 @@ test('traslado y ampliación con el mismo identificador', async ({ page }) => {
   await expect(row).toContainText('102');
   await expect(row).toHaveAttribute('data-id', id);
   await row.getByText('Historial').click();
-  await expect(page.locator('dialog')).toContainText('espacio: 101 → 102');
-  await expect(page.locator('dialog')).toContainText('ram_gb: 8 → 16');
+  await expect(page.locator('#history')).toContainText('espacio: 101 → 102');
+  await expect(page.locator('#history')).toContainText('ram_gb: 8 → 16');
   const csv = await page.request.get('/api/activos/exportar');
   expect(await csv.text()).toContain('Firefox | 128,Norte,0,102');
 });
@@ -285,7 +285,7 @@ test('sugiere país, región y localidad, persiste y exporta la ubicación', asy
   const csv = await page.request.get('/api/activos/exportar');
   expect(await csv.text()).toContain('España,Andalucía,Córdoba');
   await row.getByText('Historial').click();
-  await expect(page.locator('dialog')).toContainText('localidad: Sevilla → Córdoba');
+  await expect(page.locator('#history')).toContainText('localidad: Sevilla → Córdoba');
 });
 
 test('importación, verificación, preparación y recuperación', async ({page}) => {
@@ -484,6 +484,39 @@ test('compara el caso ASIR de 20 puestos y descarga sus datos técnicos', async 
   expect(csv).toContain('"VirtualBox"');
   await page.getByRole('button',{name:'Limpiar requisitos'}).click();
   await expect(page.locator('#comparison-results')).toBeEmpty();
+});
+
+test('persiste una reparación y una licencia tras recargar', async ({page}) => {
+  await registerAndLogin(page, uniqueEmail('mantenimiento'));
+  const asset = await createAsset(page, 'PC de reparación', '192.0.2.204');
+  await asset.getByRole('button',{name:'Reparaciones'}).click();
+  await page.getByRole('button',{name:'Nueva intervención'}).click();
+  const dialog=page.locator('#operations-dialog');
+  await dialog.getByLabel('Título').fill('Revisar alimentación');
+  await dialog.getByLabel('Mantiene el equipo fuera de servicio').check();
+  await dialog.getByRole('button',{name:'Guardar',exact:true}).click();
+  await expect(page.locator('#operations-results')).toContainText('Revisar alimentación');
+  await page.reload();
+  await expect(page.locator('#operations-results')).toContainText('Revisar alimentación');
+  await page.locator('#operations-results').getByRole('button',{name:'Editar'}).click();
+  await dialog.getByLabel('Estado').selectOption('Resuelta');
+  await dialog.getByRole('button',{name:'Guardar',exact:true}).click();
+  await expect(page.locator('#operations-results')).toContainText('Resuelta');
+  await page.locator('#operations-results').getByRole('button',{name:'Historial'}).click();
+  await expect(dialog).toContainText('Pendiente → Resuelta');
+  await dialog.getByRole('button',{name:'Cerrar'}).click();
+  await page.getByRole('button',{name:'Licencias',exact:true}).click();
+  await page.getByRole('button',{name:'Registrar licencia'}).click();
+  await dialog.getByLabel('Producto').fill('Herramienta local');
+  await dialog.getByLabel('Plazas adquiridas').fill('1');
+  await dialog.getByRole('button',{name:'Guardar',exact:true}).click();
+  await expect(page.locator('#operations-results')).toContainText('Herramienta local');
+  await page.getByRole('button',{name:'Asignar equipo'}).click();
+  await dialog.getByRole('button',{name:'Guardar',exact:true}).click();
+  await expect(page.locator('#operations-results')).toContainText('PC de reparación');
+  await page.reload();
+  await page.getByRole('button',{name:'Licencias',exact:true}).click();
+  await expect(page.locator('#operations-results')).toContainText('PC de reparación');
 });
 
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {

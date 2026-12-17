@@ -137,3 +137,47 @@ describe('comparación de aulas', () => {
     expect(csv).toContain('VirtualBox');
   });
 });
+
+import operationsValues from '../../src/operations-values.js';
+import operationsCosts from '../../src/operations-costs.js';
+
+describe('vencimientos y costes de operaciones', () => {
+  it('clasifica cada límite como día natural en Madrid', () => {
+    const {todayMadrid,expiryStatus}=operationsValues;
+    expect(todayMadrid(new Date('2026-03-28T23:30:00Z'))).toBe('2026-03-29');
+    const today='2026-03-29';
+    const cases=[[-1,'Caducado'],[0,'Crítico'],[14,'Crítico'],[15,'Próximo'],[30,'Próximo'],
+      [31,'Preventivo'],[90,'Preventivo'],[91,'Vigente']];
+    for (const [days,state] of cases) {
+      const due=new Date(Date.parse(today)+days*86400000).toISOString().slice(0,10);
+      expect(expiryStatus(due,false,today)).toEqual({estado:state,dias:days});
+    }
+    expect(expiryStatus(null,false,today).estado).toBe('Fecha desconocida');
+    expect(expiryStatus(null,true,today).estado).toBe('Sin caducidad');
+  });
+  it('distingue cero, importe desconocido y mensual/anual sin usar flotantes', () => {
+    const {money}=operationsValues;
+    const {licenseCosts}=operationsCosts;
+    expect(money('0')).toBe('0');
+    expect(money('')).toBeNull();
+    expect(()=>money('0.009')).toThrow();
+    const monthly=licenseCosts({coste_estimado:'0',coste_real:'12.34',periodicidad:'Mensual',equipos:[]});
+    expect(monthly.estimado_anual).toBe('0.00');
+    expect(monthly.real_anual).toBe('148.08');
+    const perpetual=licenseCosts({coste_estimado:'25.00',coste_real:null,periodicidad:'Único',equipos:[]});
+    expect(perpetual.estimado_unico).toBe('25.00');
+    expect(perpetual.real_unico).toBeNull();
+    expect(perpetual.real_anual).toBe('0.00');
+  });
+  it('distribuye los céntimos una sola vez y concilia los totales compartidos', () => {
+    const {licenseCosts,summarizeCosts}=operationsCosts;
+    const license={periodicidad:'Anual',coste_estimado:null,coste_real:'10.00',
+      equipos:[{ubicacion_id:1,ubicacion:'A'},{ubicacion_id:2,ubicacion:'B'},{ubicacion_id:2,ubicacion:'B'}]};
+    const costes=licenseCosts(license);
+    expect(costes.real_mensual).toBe('0.83');
+    expect(costes.real_anual).toBe('10.00');
+    expect(costes.distribucion.map(d=>[d.real_mensual,d.real_anual])).toEqual([['0.28','3.33'],['0.55','6.67']]);
+    expect(summarizeCosts([{...license,costes}]).real_anual).toEqual({importe:'10.00',desconocidos:0});
+    expect(summarizeCosts([{...license,costes}]).estimado_anual).toEqual({importe:null,desconocidos:1});
+  });
+});

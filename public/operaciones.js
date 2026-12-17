@@ -130,8 +130,7 @@ function editOps(title,url,method,fields,buttons = []) {
     try {
       await adminRequest(event.submitter.dataset.url,event.submitter.dataset.method,data);
       opsDialog.close();
-      await refreshOperations(false);
-      opsFeedback.textContent = 'Cambios guardados.';
+      if (await refreshOperations(false)) opsFeedback.textContent = 'Cambios guardados.';
     } catch (error) { feedback.textContent = error.message; }
     finally { allButtons.forEach(button=>{button.disabled=false;}); }
   };
@@ -388,7 +387,11 @@ async function refreshOperations(announce=true) {
     opsData=await adminRequest(opsBase);
     renderOperations();
     opsFeedback.textContent='';
-  } catch (error) { opsFeedback.textContent=error.message; }
+    return true;
+  } catch (error) {
+    opsFeedback.textContent=error.message;
+    return false;
+  }
 }
 function openMaintenance(assetId) {
   selectedMaintenanceAsset=String(assetId);

@@ -1,5 +1,6 @@
 const filterAssets = require('../public/asset-filters');
-const {roomName} = filterAssets;
+const {workMatches,noticeMatches,seatMatches}=require('../public/operation-filters');
+const {roomName,missingFields} = filterAssets;
 const {revision,evaluateAsset} = require('../public/preparacion');
 const {assetStatuses} = require('./asset-validation');
 const {loadOperations} = require('./operations-routes');
@@ -17,7 +18,7 @@ const inventoryColumns = [...identityColumns,['direccion_ip','Dirección IP'],['
   ['estado','Estado operativo'],...hardwareColumns,...locationColumns,['software','Software instalado'],
   ['responsable','Responsable'],['entorno','Entorno'],['etiquetas','Etiquetas'],['proveedor','Proveedor'],
   ['fecha_compra','Fecha de compra'],['fin_garantia','Fin de garantía'],['verificado_en','Última verificación']];
-const filterKeys = ['identity','location','hardware','ram','storage','serial','code','os','software'];
+const filterKeys = ['grupo','valor','identity','location','hardware','ram','storage','serial','code','os','software'];
 
 function readFilters(query) {
   const state=query.estado || 'Todos';
@@ -27,7 +28,7 @@ function readFilters(query) {
   const fields={};
   for (const key of filterKeys) {
     if (query[key]===undefined) continue;
-    if (typeof query[key]!=='string' || query[key].length>120 || (key==='ram' && !/^\d{0,7}$/.test(query[key])))
+    if (typeof query[key]!=='string' || query[key].length>(key==='valor'?750:120) || (key==='ram' && !/^\d{0,7}$/.test(query[key])))
       fail(400,'Filtro inválido.');
     fields[key]=query[key];
   }
@@ -59,12 +60,7 @@ function inventoryRows(kind, assets, query) {
         ['verificado_en','Última verificación']],rows);
     }
     case 'incompletos': {
-      const rows=assets.map(a=>{
-        const fields=[['ubicacion_id','Ubicación'],['procesador','Procesador'],['ram_gb','RAM'],
-          ['almacenamiento_total_gb','Capacidad total'],['software','Software instalado'],['serie','Serie'],
-          ['codigo_inventario','Código de inventario']];
-        return {...a,faltan:fields.filter(([key])=>a[key]==null || a[key]==='').map(([,name])=>name).join(' · ')};
-      }).filter(a=>a.faltan);
+      const rows=assets.map(a=>({...a,faltan:missingFields(a)})).filter(a=>a.faltan);
       return project([...identityColumns,...locationColumns,['faltan','Campos pendientes de completar']],rows);
     }
     case 'preparacion': {
@@ -85,9 +81,12 @@ function inventoryRows(kind, assets, query) {
   }
 }
 
-async function operationRows(kind,data,pool,org) {
+async function operationRows(kind,data,pool,org,f) {
+  if(kind==='mantenimiento') return project([['id','ID'],['activo','Equipo'],['fecha','Fecha'],['titulo','Intervención'],
+    ['estado','Estado'],['prioridad','Prioridad'],['tecnico','Técnico'],['real','Coste real (EUR)'],['estimado','Coste estimado (EUR)']],
+    data.intervenciones.filter(row=>workMatches(row,f,data.activos)).map(row=>({...row,real:decimal(row.coste_real),estimado:decimal(row.coste_estimado)})));
   if (['garantias','caducidades'].includes(kind)) {
-    const rows=data.avisos.filter(row=>kind==='caducidades' || row.tipo==='Garantía');
+    const rows=data.avisos.filter(row=>kind==='caducidades' ? noticeMatches(row,f) : row.tipo==='Garantía');
     const assets=new Map(data.activos.map(a=>[a.id,a]));
     return project([['tipo','Tipo'],['id','ID de registro'],['nombre','Elemento'],['compra','Fecha de compra'],
       ['vencimiento','Vencimiento'],['dias','Días restantes'],['estado','Estado de caducidad'],['referencia','Fecha de referencia']],
@@ -96,7 +95,7 @@ async function operationRows(kind,data,pool,org) {
   if (kind==='licencias') return project([['id','ID de licencia'],['nombre','Producto'],['tipo','Tipo de licencia'],
     ['plazas','Plazas adquiridas'],['asignadas','Plazas asignadas'],['disponibles','Plazas disponibles'],['limite','Límite de plazas'],
     ['vencimiento','Próxima renovación'],['caducidad','Estado de caducidad'],['periodicidad','Periodicidad'],
-    ['equiposTexto','Equipos asociados']],data.licencias.map(row=>({...row,limite:row.plazas===null?'Sin límite':'Limitadas',
+    ['equiposTexto','Equipos asociados']],data.licencias.filter(row=>seatMatches(row,f)).map(row=>({...row,limite:row.plazas===null?'Sin límite':'Limitadas',
       caducidad:data.avisos.find(item=>item.tipo==='Licencia' && item.id===row.id)?.estado,
       equiposTexto:row.equipos.map(a=>a.nombre).join(' · ')})));
   if (kind==='costes-licencias') return project([['id','ID de licencia'],['nombre','Producto'],['periodicidad','Periodicidad'],
@@ -136,11 +135,11 @@ function installExportRoutes(app,pool,permission,loadAssets) {
   async function send(req,res,kind) {
     const org=req.member.organizacion_id;
     const assetReports=['inventario','filtrados','hardware','software','verificacion','incompletos','preparacion'];
-    const operationReports=['garantias','caducidades','licencias','costes-licencias','certificados','intervenciones'];
+    const operationReports=['mantenimiento','garantias','caducidades','licencias','costes-licencias','certificados','intervenciones'];
     if (assetReports.includes(kind)) return sendCSV(res,kind,inventoryRows(kind,await loadAssets(org),req.query));
     if (operationReports.includes(kind)) {
       const operations=await loadOperations(pool,org);
-      return sendCSV(res,kind,await operationRows(kind,operations,pool,org),operations.hoy);
+      return sendCSV(res,kind,await operationRows(kind,operations,pool,org,req.query),operations.hoy);
     }
     fail(404,'Informe no disponible.');
   }

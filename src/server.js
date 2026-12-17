@@ -180,7 +180,7 @@ function validated(body) {
   return validatePreparationHardware(body, asset) && validateManagement(body, asset);
 }
 function fail(status, message) { const error = new Error(message); error.status = status; throw error; }
-app.get('/api/me', ...permission('consultar'), (req, res) => res.json(req.member));
+app.get('/api/me', ...permission('consultar'), (req, res) => res.json({...req.member,usuario_id:req.session.userId}));
 app.get('/api/paises', ...permission('consultar'), (req, res) => res.json(countries));
 app.get('/api/paises/:codigo', ...permission('consultar'), (req, res) => res.json(catalog.get(req.params.codigo) || []));
 app.get('/api/activos', ...permission('consultar'), async (req, res) => {
@@ -191,9 +191,14 @@ app.get('/api/activos', ...permission('consultar'), async (req, res) => {
     [req.member.organizacion_id, estado]);
   res.json(result.rows);
 });
-installExportRoutes(app,pool,permission,async org=>{
+async function inventoryFor(org) {
   const result=await pool.query(`SELECT ${publicFields()} FROM activos WHERE organizacion_id=$1 AND NOT archivado ORDER BY id DESC`,[org]);
   return result.rows;
+}
+installExportRoutes(app,pool,permission,inventoryFor);
+const { dashboard } = require('./dashboard');
+app.get('/api/panel', ...permission('consultar'), async (req,res)=>{
+  res.json(await dashboard(pool,req.member.organizacion_id,inventoryFor));
 });
 app.post('/api/activos', ...permission('editar'), async (req, res) => {
   const asset = validated(req.body);

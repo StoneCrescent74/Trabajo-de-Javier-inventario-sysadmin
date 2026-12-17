@@ -200,6 +200,14 @@ const { dashboard } = require('./dashboard');
 app.get('/api/panel', ...permission('consultar'), async (req,res)=>{
   res.json(await dashboard(pool,req.member.organizacion_id,inventoryFor));
 });
+async function insertAsset(client,org,actor,asset) {
+    const values = fields.map(key => asset[key] === '' ? null : asset[key] ?? null);
+    const result = await client.query(`INSERT INTO activos(organizacion_id,usuario_id,${fields.join(',')})
+      VALUES ($1,$2,${fields.map((_, i) => '$' + (i+3)).join(',')}) RETURNING ${publicFields()}`,
+      [org,actor,...values]);
+    return result.rows[0];
+}
+require('./bulk-csv').installBulk(app,pool,permission,{validated,insertAsset,organizationEvent,secret:config.SESSION_SECRET});
 app.post('/api/activos', ...permission('editar'), async (req, res) => {
   const asset = validated(req.body);
   if (!asset) return res.status(400).json({ error: 'Revisa los datos del equipo.' });
@@ -207,11 +215,7 @@ app.post('/api/activos', ...permission('editar'), async (req, res) => {
     if (req.body.token_importacion !== undefined)
       await confirmImportCreation(client,org,req.session.userId,req.body.token_importacion,config.SESSION_SECRET);
     await checkDuplicates(client, org, asset);
-    const values = fields.map(key => asset[key] === '' ? null : asset[key] ?? null);
-    const result = await client.query(`INSERT INTO activos(organizacion_id,usuario_id,${fields.join(',')})
-      VALUES ($1,$2,${fields.map((_, i) => '$' + (i+3)).join(',')}) RETURNING ${publicFields()}`,
-      [org,req.session.userId,...values]);
-    return result.rows[0];
+    return insertAsset(client,org,req.session.userId,asset);
   });
   res.status(201).json(row);
 });
@@ -260,9 +264,9 @@ app.get('/api/auditoria', ...permission('administrar'), async (req, res) => {
     ORDER BY e.fecha DESC,e.origen,e.id DESC LIMIT 200 OFFSET $2`, [req.member.organizacion_id,offset]);
   res.json(result.rows);
 });
-async function organizationEvent(client, org, actor, action, detail) {
-  await client.query('INSERT INTO eventos_organizacion(organizacion_id,autor_id,accion,detalle) VALUES ($1,$2,$3,$4)',
-    [org,actor,action,detail]);
+async function organizationEvent(client, org, actor, action, detail, revision=null) {
+  await client.query('INSERT INTO eventos_organizacion(organizacion_id,autor_id,accion,detalle,revision_csv) VALUES ($1,$2,$3,$4,$5)',
+    [org,actor,action,detail,revision]);
 }
 app.get('/api/archivados', ...permission('consultar'), async (req, res) => {
   const result = await pool.query('SELECT id,nombre,serie FROM activos WHERE organizacion_id=$1 AND archivado ORDER BY id DESC', [req.member.organizacion_id]);
@@ -353,7 +357,7 @@ app.post('/logout', (request, response, next) => {
 });
 
 app.use((error, request, response, next) => {
-  if (error.type === 'entity.too.large') return response.status(413).json({error:'El archivo supera el límite de 100 KB.'});
+  if (error.type === 'entity.too.large') return response.status(413).json({error:request.path.startsWith('/api/lotes/')?'El CSV supera 500 KB.':'El archivo supera el límite de 100 KB.'});
   if (error.type === 'entity.parse.failed') return response.status(400).json({error:'El contenido JSON no es válido.'});
   if (error.status>=400 && error.status<500) return response.status(error.status).json({ error: error.message });
   if (error.constraint === 'espacio_libre_coherente') return response.status(400).json({error:'El espacio libre supera la capacidad total.'});

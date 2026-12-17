@@ -146,4 +146,4 @@ function installExportRoutes(app,pool,permission,loadAssets) {
   app.get('/api/activos/exportar',...permission('exportar'),(req,res)=>send(req,res,'inventario'));
   app.get('/api/exportaciones/:informe',...permission('exportar'),(req,res)=>send(req,res,req.params.informe));
 }
-module.exports = { installExportRoutes, inventoryRows, readFilters };
+module.exports = { installExportRoutes, inventoryRows, readFilters, inventoryColumns };

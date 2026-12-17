@@ -71,6 +71,7 @@ async function showSection(route,push=true) {
   }
   if(id==='archivo') loadArchive();
   if(id==='administracion') loadMembers().catch(()=>adminFeedback.textContent='No se pudieron cargar los usuarios.');
+  if(id==='ficha' && key==='importar') byId('bulk').open=true;
   if(id==='ficha') byId('import').open=key==='importar' || !importReview.hidden;
   if(id==='equipos') {
     applyFilters(params);

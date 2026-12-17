@@ -8,7 +8,7 @@ const config = require('./config');
 const { hardwareFields, validatePreparationHardware } = require('./preparation-hardware');
 const { checkDuplicates } = require('./asset-identity');
 const { installExportRoutes } = require('./export-routes');
-const { installImportRoutes } = require('./import-routes');
+const { installImportRoutes, confirmImportCreation } = require('./import-routes');
 const { installLocationRoutes } = require('./locations');
 const { installOperationsRoutes } = require('./operations-routes');
 const { installClassroomRoutes } = require('./classroom-routes');
@@ -199,6 +199,8 @@ app.post('/api/activos', ...permission('editar'), async (req, res) => {
   const asset = validated(req.body);
   if (!asset) return res.status(400).json({ error: 'Revisa los datos del equipo.' });
   const row = await withOrganization(pool, req.session.userId, 'editar', async (client, org) => {
+    if (req.body.token_importacion !== undefined)
+      await confirmImportCreation(client,org,req.session.userId,req.body.token_importacion,config.SESSION_SECRET);
     await checkDuplicates(client, org, asset);
     const values = fields.map(key => asset[key] === '' ? null : asset[key] ?? null);
     const result = await client.query(`INSERT INTO activos(organizacion_id,usuario_id,${fields.join(',')})

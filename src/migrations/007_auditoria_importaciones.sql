@@ -3,7 +3,7 @@ DECLARE actor integer; accion_evento text; movimiento jsonb;
 BEGIN
   actor := nullif(current_setting('app.actor_id', true), '')::integer;
   IF TG_OP = 'INSERT' THEN
-    accion_evento := 'alta';
+    accion_evento := CASE WHEN current_setting('app.origen_importacion',true)='json' THEN 'alta_importacion_json' ELSE 'alta' END;
   ELSIF OLD IS NOT DISTINCT FROM NEW THEN
     RETURN NEW;
   ELSIF OLD.archivado IS DISTINCT FROM NEW.archivado THEN

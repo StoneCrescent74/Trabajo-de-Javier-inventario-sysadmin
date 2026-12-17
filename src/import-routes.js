@@ -87,6 +87,21 @@ function tokenCodec(secret) {
 const assetProjection = technical.map(key=>key==='direccion_ip' ? 'host(direccion_ip) AS direccion_ip' : key)
   .concat(['id','version','archivado','codigo_inventario']).join(',');
 
+function validatePreview(codec, value, org, user) {
+  const token=codec.decode(value);
+  if (token.org!==org || token.user!==user) fail(403,'Previsualización no disponible.');
+  if (Date.now()>token.expiry) fail(409,'La previsualización ha caducado. Vuelve a revisar el archivo.');
+  return token;
+}
+
+async function confirmImportCreation(db, org, user, value, secret) {
+  const token=validatePreview(tokenCodec(secret),value,org,user);
+  if (token.asset!==null) fail(400,'La previsualización corresponde a un equipo existente.');
+  const {rows}=await db.query('SELECT serie,codigo_inventario FROM activos WHERE organizacion_id=$1',[org]);
+  if (matchAssets(rows,token.values).length) fail(409,'Ya existe una coincidencia. Vuelve a previsualizar el archivo.');
+  await db.query("SELECT set_config('app.origen_importacion','json',true)");
+}
+
 function installImportRoutes(app,pool,permission,secret) {
   const codec=tokenCodec(secret);
   app.post('/api/importaciones/equipo/previsualizar',...permission('editar'),
@@ -100,16 +115,17 @@ function installImportRoutes(app,pool,permission,secret) {
       const current=selected && !selected.archivado ? selected : null;
       const comparison=current ? differences(current,values) : [];
       const draft=Object.fromEntries(technical.filter(key=>values[key]!=null).map(key=>[key,values[key]]));
-      const token=current && codec.encode({org,user:req.session.userId,asset:current.id,version:current.version,
-        values:draft,expiry:Date.now()+15*60*1000});
+      const expiry=Date.now()+15*60*1000;
+      const token=current && codec.encode({org,user:req.session.userId,asset:current.id,version:current.version,values:draft,expiry});
+      const alta=!selected && !matches.length && codec.encode({org,user:req.session.userId,asset:null,
+        values:{serie:values.serie,codigo_inventario:values.codigo_inventario},expiry});
       res.json({ borrador:draft, coincidencias:matches.map(({id,nombre,archivado})=>({id,nombre,archivado})),
-        activo:current ? {id:current.id,nombre:current.nombre} : null, diferencias:comparison, token });
+        activo:current ? {id:current.id,nombre:current.nombre} : null, diferencias:comparison, token, alta });
     });
 
   app.post('/api/importaciones/equipo/confirmar',...permission('editar'),async(req,res)=>{
-    const token=codec.decode(req.body?.token);
-    if (token.org!==req.member.organizacion_id || token.user!==req.session.userId) fail(403,'Previsualización no disponible.');
-    if (Date.now()>token.expiry) fail(409,'La previsualización ha caducado. Vuelve a revisar el archivo.');
+    const token=validatePreview(codec,req.body?.token,req.member.organizacion_id,req.session.userId);
+    if (!token.asset) fail(400,'La previsualización corresponde a un alta.');
     const keys=req.body?.campos;
     if (!Array.isArray(keys) || keys.some(key=>!technical.includes(key)) || new Set(keys).size!==keys.length)
       fail(400,'Selección de campos inválida.');
@@ -134,4 +150,4 @@ function installImportRoutes(app,pool,permission,secret) {
     res.json(updated);
   });
 }
-module.exports = { installImportRoutes, readImport, matchAssets, differences };
+module.exports = { installImportRoutes, readImport, matchAssets, differences, confirmImportCreation };

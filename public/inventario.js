@@ -123,6 +123,7 @@ assetForm.addEventListener('submit', async (event) => {
   const asset = Object.fromEntries(new FormData(assetForm));
   const isEditing = editingAssetId !== null;
   if (isEditing) asset.version = editingVersion;
+  else if (importCreateToken) asset.token_importacion = importCreateToken;
   const url = isEditing ? `/api/activos/${editingAssetId}` : '/api/activos';
 
   try {

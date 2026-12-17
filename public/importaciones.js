@@ -12,12 +12,14 @@ const importLabels = {nombre:'Nombre',tipo:'Tipo de equipo',marca:'Marca',modelo
   sistema_operativo:'Sistema operativo',direccion_ip:'Dirección IP',software:'Software instalado'};
 let importFile = null;
 let importToken = null;
+let importCreateToken = null;
 let importSequence = 0;
 
 function clearImport() {
   importSequence++;
   importFile=null;
   importToken=null;
+  importCreateToken=null;
   importInput.value='';
   importReview.hidden=true;
   importRows.replaceChildren();
@@ -28,6 +30,7 @@ async function previewImport(target) {
   if (!importFile) return;
   const sequence=++importSequence;
   importToken=null;
+  importCreateToken=null;
   importConfirm.disabled=true;
   importTable.hidden=true;
   setFormMessage('Validando archivo…');
@@ -49,6 +52,7 @@ async function previewImport(target) {
     importTarget.value=data.activo?.id || '';
     assetForm.hidden=Boolean(data.activo || matches.length);
     if (!assetForm.hidden) {
+      importCreateToken=data.alta;
       for (const [field,value] of Object.entries(data.borrador)) assetForm.elements.namedItem(field).value=value;
       setFormMessage('Borrador importado. Comprueba los campos y pulsa Añadir equipo, o selecciona una ficha existente.');
       importMatch.textContent='Alta nueva · Sin coincidencias por serie fiable o código de inventario.';

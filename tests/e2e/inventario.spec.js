@@ -167,16 +167,16 @@ test('aísla los equipos entre usuarios y bloquea operaciones cruzadas', async (
 test('traslado y ampliación con el mismo identificador', async ({ page }) => {
   await registerAndLogin(page, uniqueEmail('aula'));
   await page.locator('.tabs a[href="#ficha"]').click();
-  await page.getByLabel('Edificio').fill('Norte');
-  await page.getByLabel('Planta').fill('0');
-  await page.getByLabel('Aula o sala').fill('101');
+  await page.locator('#asset-form').getByLabel('Edificio').fill('Norte');
+  await page.locator('#asset-form').getByLabel('Planta').fill('0');
+  await page.locator('#asset-form').getByLabel('Aula o sala').fill('101');
   await page.getByLabel('RAM (GB)').fill('8');
   await page.locator('textarea[name=software]').fill('Firefox | 128');
   const row = await createAsset(page, 'PC01', '192.0.2.42');
   const id = await row.getAttribute('data-id');
   await row.getByText('Editar').click();
-  await expect(page.locator('[name=espacio]')).toHaveValue('101');
-  await page.locator('[name=espacio]').fill('102');
+  await expect(page.locator('#asset-form [name=espacio]')).toHaveValue('101');
+  await page.locator('#asset-form [name=espacio]').fill('102');
   await page.locator('[name=ram_gb]').fill('16');
   await page.getByText('Guardar cambios').click();
   await expect(row).toContainText('102');
@@ -191,9 +191,9 @@ test('traslado y ampliación con el mismo identificador', async ({ page }) => {
 test('reutiliza una sala y compara dos perfiles', async ({ page }) => {
   await registerAndLogin(page, uniqueEmail('perfiles'));
   await page.locator('.tabs a[href="#ficha"]').click();
-  await page.getByLabel('Edificio').fill('Sur');
-  await page.getByLabel('Planta').fill('1');
-  await page.locator('[name=espacio]').fill('Lab');
+  await page.locator('#asset-form').getByLabel('Edificio').fill('Sur');
+  await page.locator('#asset-form').getByLabel('Planta').fill('1');
+  await page.locator('#asset-form [name=espacio]').fill('Lab');
   await createAsset(page, 'Uno', '192.0.2.1');
   await page.locator('.tabs a[href="#ficha"]').click();
   await page.locator('#reuse').selectOption({ label: 'Sur / 1 / Lab' });
@@ -225,18 +225,18 @@ test('el asistente consulta un CSV local y permite descartarlo', async ({ page }
 test('permite escribir solo la ubicación, copiarla y dejarla vacía', async ({ page }) => {
   await registerAndLogin(page, uniqueEmail('oficina'));
   await page.locator('.tabs a[href="#ficha"]').click();
-  await page.locator('[name=edificio]').fill('Oficina central');
+  await page.locator('#asset-form [name=edificio]').fill('Oficina central');
   const row = await createAsset(page, 'Equipo A', '192.0.2.5');
   await expect(row).toContainText('Oficina central');
   await page.locator('.tabs a[href="#ficha"]').click();
   await page.locator('#reuse').selectOption({ label: 'Oficina central' });
-  await expect(page.locator('[name=edificio]')).toHaveValue('Oficina central');
+  await expect(page.locator('#asset-form [name=edificio]')).toHaveValue('Oficina central');
   await page.locator('#clear-location').click();
   const second = await createAsset(page, 'Equipo B', '192.0.2.6');
   await expect(second).toContainText('Sin ubicación');
   await second.getByText('Editar').click();
   await expect(page.locator('#nombre')).toHaveValue('Equipo B');
-  await page.locator('[name=espacio]').fill('Taller');
+  await page.locator('#asset-form [name=espacio]').fill('Taller');
   await page.getByText('Guardar cambios').click();
   await expect(second).toContainText('Taller');
   await page.locator('[name=location]').fill('Taller');
@@ -259,15 +259,15 @@ test('el selector de ubicación respeta su columna en escritorio y móvil', asyn
 test('sugiere país, región y localidad, persiste y exporta la ubicación', async ({page}) => {
   await registerAndLogin(page, uniqueEmail('geo'));
   await page.locator('.tabs a[href="#ficha"]').click();
-  const country = page.locator('[name=pais]');
+  const country = page.locator('#asset-form [name=pais]');
   await country.fill('E');
   await expect(page.locator('#paises option[value="España"]')).toHaveCount(1);
   await country.fill('España');
   await expect(page.locator('#regiones option[value="Andalucía"]')).toHaveCount(1);
-  await page.locator('[name=region]').fill('Andalucía');
-  await page.locator('[name=localidad]').fill('Sev');
+  await page.locator('#asset-form [name=region]').fill('Andalucía');
+  await page.locator('#asset-form [name=localidad]').fill('Sev');
   await expect(page.locator('#localidades option[value="Sevilla"]')).toHaveCount(1);
-  await page.locator('[name=localidad]').fill('Sevilla');
+  await page.locator('#asset-form [name=localidad]').fill('Sevilla');
   const row = await createAsset(page, 'PC-SUR', '192.0.2.77');
   await page.reload();
   await expect(row).toContainText('España / Andalucía / Sevilla');
@@ -276,10 +276,10 @@ test('sugiere país, región y localidad, persiste y exporta la ubicación', asy
   await expect(country).toHaveValue('España');
   await country.fill('Portugal');
   await page.locator('.tabs a[href="#equipos"]').click();
-  await expect(page.locator('[name=localidad]')).toHaveValue('');
+  await expect(page.locator('#asset-form [name=localidad]')).toHaveValue('');
   await row.getByText('Editar').click();
   await expect(country).toHaveValue('España');
-  await page.locator('[name=localidad]').fill('Córdoba');
+  await page.locator('#asset-form [name=localidad]').fill('Córdoba');
   await page.getByText('Guardar cambios').click();
   await expect(row).toContainText('Córdoba');
   const csv = await page.request.get('/api/activos/exportar');
@@ -299,7 +299,7 @@ test('importación, verificación, preparación y recuperación', async ({page})
   await expect(page.locator('#form-feedback')).toContainText('no válido');
   await upload({ nombre:'Mesa-4', sistema_operativo:'Linux', ram_gb:16, software:'VirtualBox | 7.1' });
   await expect(page.locator('#nombre')).toHaveValue('Mesa-4');
-  await page.locator('[name=espacio]').fill('B201');
+  await page.locator('#asset-form [name=espacio]').fill('B201');
   await page.locator('#submit-asset').click();
   const row = page.locator('#asset-rows tr').filter({hasText:'Mesa-4'});
   await expect(row).toContainText('Sin asignar');
@@ -363,9 +363,9 @@ test('cambia las tres selecciones sin borrar y conserva el borrador', async ({pa
   await page.getByRole('link',{name:'Nueva ficha'}).click();
   await expect(page.locator('#equipos')).toBeHidden();
   async function pick(field, name) {
-    await page.locator('[name='+field+']').click();
+    await page.locator('#asset-form [name='+field+']').click();
     await page.locator('#choices-'+field).getByRole('option',{name,exact:true}).click();
-    await expect(page.locator('[name='+field+']')).toHaveValue(name);
+    await expect(page.locator('#asset-form [name='+field+']')).toHaveValue(name);
   }
   await pick('pais','Belice');
   await pick('pais','Portugal');
@@ -377,7 +377,7 @@ test('cambia las tres selecciones sin borrar y conserva el borrador', async ({pa
   await page.getByRole('link',{name:'Preparación'}).click();
   await expect(page.locator('#ficha')).toBeHidden();
   await page.goBack();
-  await expect(page.locator('[name=localidad]')).toHaveValue('Albolote');
+  await expect(page.locator('#asset-form [name=localidad]')).toHaveValue('Albolote');
 });
 
 test('la burbuja conserva la conversación y se cierra con Escape en móvil', async ({page}) => {
@@ -414,6 +414,37 @@ test('administra lectores y limita su interfaz', async ({page}) => {
   await expect(page.getByRole('button',{name:'Descargar CSV'})).toBeVisible();
   const denied=await page.request.get('/api/usuarios');
   expect(denied.status()).toBe(403);
+});
+
+test('configura un aula, previsualiza un traslado y conserva el puesto al recargar', async ({ page }) => {
+  await registerAndLogin(page, uniqueEmail('puestos'));
+  const asset = await createAsset(page, 'Equipo para 201', '192.0.2.201');
+  const id = await asset.getAttribute('data-id');
+  await page.locator('.tabs a[href="#ubicaciones"]').click();
+  const editor = page.locator('#location-editor');
+  await editor.getByLabel('Aula o sala').fill('201');
+  await editor.getByLabel('Filas').fill('2');
+  await editor.getByLabel('Columnas').fill('2');
+  await editor.getByLabel('Primer número').fill('10');
+  await editor.getByRole('button', {name:'Guardar ubicación'}).click();
+  await expect(page.locator('#location-capacity')).toContainText('4 libres');
+  const form = page.locator('#move-form');
+  await form.getByRole('combobox', {name:'Equipo', exact:true}).selectOption(id);
+  await form.getByRole('combobox', {name:'Destino'}).selectOption({label:'201'});
+  await form.getByRole('combobox', {name:'Puesto', exact:true}).selectOption('1');
+  await form.getByLabel('Motivo').fill('Preparar el aula');
+  await form.getByRole('button',{name:'Previsualizar'}).click();
+  await expect(page.locator('#move-preview')).toContainText('Puesto 10');
+  await expect(page.locator('#location-capacity')).toContainText('4 libres');
+  await form.getByRole('button',{name:'Confirmar traslado'}).click();
+  await expect(page.locator('#location-grid')).toContainText('Puesto 10 · Equipo para 201');
+  await page.reload();
+  await page.locator('#location-choice').selectOption({label:'201'});
+  await expect(page.locator('#location-capacity')).toContainText('3 libres');
+  await expect(page.locator('#location-grid')).toContainText('Puesto 10 · Equipo para 201');
+  await page.locator('.tabs a[href="#equipos"]').click();
+  await asset.getByRole('button',{name:'Historial'}).click();
+  await expect(page.locator('#history')).toContainText('Preparar el aula');
 });
 
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {

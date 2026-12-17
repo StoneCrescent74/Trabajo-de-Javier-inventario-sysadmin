@@ -26,6 +26,7 @@ test('migración y permisos de organización', async t => {
     await legacy.query(fs.readFileSync(require.resolve('../../src/migrations/001_base.sql'),'utf8'));
     await legacy.query("INSERT INTO usuarios(email,password_hash) VALUES ('anterior@example.test','hash-antiguo')");
     await legacy.query("INSERT INTO activos(usuario_id,nombre,tipo,direccion_ip,sistema_operativo,estado) VALUES (1,'Anterior','PC','192.0.2.1','Linux','Activo')");
+    await legacy.query("UPDATE activos SET edificio='Norte',espacio='Aula 101' WHERE id=1");
     await legacy.query('UPDATE activos SET verificado_en=now() WHERE id=1');
   } finally { await legacy.end(); }
   for (const url of urls) { await initializeDatabase(url); await initializeDatabase(url); }
@@ -36,7 +37,9 @@ test('migración y permisos de organización', async t => {
       FROM activos a JOIN miembros m ON m.usuario_id=a.usuario_id`)).rows[0];
     assert.equal(row.nombre,'Anterior'); assert.equal(row.rol,'Administrador');
     assert.ok(row.organizacion_id); assert.ok(row.verificado_en);
-    assert.equal((await check.query('SELECT count(*)::int n FROM historial')).rows[0].n,2);
+    assert.equal((await check.query('SELECT count(*)::int n FROM historial')).rows[0].n,3);
+    const location = await check.query('SELECT u.espacio,a.puesto FROM ubicaciones u JOIN activos a ON a.ubicacion_id=u.id WHERE a.id=1');
+    assert.deepEqual(location.rows,[{espacio:'Aula 101',puesto:null}]);
   } finally { await check.end(); }
 
   const port = 3109, origin = 'http://127.0.0.1:' + port;
@@ -90,6 +93,56 @@ test('migración y permisos de organización', async t => {
   const members=await (await request('/api/usuarios','GET',null,adminA)).json();
   const adminId=members.find(m=>m.rol==='Administrador').id;
   assert.equal((await request('/api/usuarios/'+adminId,'PATCH',{rol:'Lector'},adminA)).status,409);
+  const roomData = { edificio:'Sede', espacio:'A101', filas:2, columnas:2, primer_puesto:10 };
+  const makeRoom = async (data, cookie=adminA) => {
+    const response = await request('/api/ubicaciones','POST',data,cookie);
+    assert.equal(response.status,201);
+    return response.json();
+  };
+  const firstRoom = await makeRoom(roomData);
+  const secondRoom = await makeRoom({...roomData, espacio:'A102'});
+  const foreignRoom = await makeRoom(roomData,adminB);
+  const updateRoom = await request('/api/ubicaciones/'+firstRoom.id,'PUT',{...roomData,espacio:'Aula 101'},adminA);
+  assert.equal(updateRoom.status,200);
+  const list = () => request('/api/activos','GET',null,adminA).then(response => response.json());
+  const byName = name => list().then(rows => rows.find(a => a.nombre === name));
+  const move = (body, cookie=technician, preview=false) => request('/api/traslados'+(preview ? '/previsualizar' : ''),'POST',body,cookie);
+  const to = (asset, room, slot) => ({id:asset.id,version:asset.version,ubicacion_id:room.id,puesto:slot});
+  const pc = await byName('PC 2');
+  const techPc = await byName('Técnico');
+  assert.equal((await move({equipos:[to(pc,firstRoom,1)]},reader)).status,403);
+  assert.equal((await move({equipos:[to(pc,foreignRoom,1)]})).status,409);
+  assert.equal((await move({equipos:[to(pc,firstRoom,1)]},technician,true)).status,200);
+  assert.equal((await byName('PC 2')).ubicacion_id,null);
+  const concurrent = await Promise.all([move({equipos:[to(pc,firstRoom,1)]}),move({equipos:[to(techPc,firstRoom,1)]})]);
+  assert.deepEqual(concurrent.map(response => response.status).sort(),[200,409]);
+  const assets = await list();
+  const winner = assets.find(a => a.puesto === 1);
+  const loser = assets.find(a => a.puesto === null);
+  const bulk = { motivo:'Reubicar equipos', equipos:[to(winner,secondRoom,2),to(loser,firstRoom,1)] };
+  assert.equal((await move(bulk,technician,true)).status,200);
+  assert.equal((await byName(winner.nombre)).ubicacion_id,firstRoom.id);
+  assert.equal((await move(bulk)).status,200);
+  const moved = await byName(winner.nombre);
+  assert.equal(moved.id,winner.id);
+  assert.equal(moved.ubicacion_id,secondRoom.id);
+  assert.equal((await byName(loser.nombre)).puesto,1);
+  const history = await request('/api/activos/'+winner.id+'/historial','GET',null,adminA).then(response=>response.json());
+  assert.equal(history[0].accion,'traslado');
+  assert.ok(history[0].autor_id);
+  assert.equal(history[0].traslado.motivo,'Reubicar equipos');
+  assert.equal(history[0].traslado.origen.numero,10);
+  assert.equal(history[0].traslado.destino.numero,11);
+  const rejected = await move({equipos:[to(moved,firstRoom,2),to(await byName(loser.nombre),firstRoom,2)]});
+  assert.equal(rejected.status,409);
+  assert.equal((await byName(winner.nombre)).ubicacion_id,secondRoom.id);
+  const shrink = await request('/api/ubicaciones/'+secondRoom.id,'PUT',{...roomData,espacio:'A102',filas:1,columnas:1},adminA);
+  assert.equal(shrink.status,409);
+  const virtual = await request('/api/activos','POST',{...asset,nombre:'VM',tipo:'Máquina virtual',direccion_ip:''},technician).then(response=>response.json());
+  assert.equal((await move({equipos:[to(virtual,firstRoom,2)]})).status,409);
+  const host = await request('/api/activos','POST',{...asset,nombre:'Host',tipo:'Servidor',direccion_ip:''},technician).then(response=>response.json());
+  assert.equal((await move({equipos:[{...to(virtual,firstRoom,null),anfitrion_id:host.id}]})).status,200);
+  assert.equal((await byName('VM')).anfitrion_id,host.id);
   const audit=await (await request('/api/auditoria','GET',null,adminA)).json();
   assert.ok(audit.some(e=>e.autor_id===adminId && e.accion==='alta'));
 });

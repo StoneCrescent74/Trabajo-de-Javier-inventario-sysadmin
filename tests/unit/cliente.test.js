@@ -58,3 +58,10 @@ it('separa desconocido, vencido y fallo comprobado', () => {
 it('protege fórmulas, comillas y caracteres españoles en el informe', () => {
   expect(reportCSV([[' =1','A"ñ']])).toBe('\uFEFF"\' =1","A""ñ"');
 });
+
+it('filtra por RAM mínima, almacenamiento, serie y código de inventario', () => {
+  const unknown = { nombre:'Sin RAM', almacenamiento:'SSD', serie:'AB09', codigo_inventario:'PC09' };
+  const expected = { ...unknown, nombre:'PC', ram_gb:16 };
+  const other = { ...expected, almacenamiento:'HDD' };
+  expect(filterAssets([unknown,expected,other],'Todos',{ram:'16',storage:'ssd',serial:'ab09',code:'pc09'})).toEqual([expected]);
+});

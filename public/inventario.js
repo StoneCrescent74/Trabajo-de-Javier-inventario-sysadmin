@@ -134,6 +134,7 @@ assetForm.addEventListener('submit', async (event) => {
     const result = response.status === 204 ? null : await response.json();
     if (!response.ok) throw new Error(result.error || 'No se pudo guardar el equipo.');
 
+    clearImport();
     resetAssetForm();
     await loadAssets();
     if (!listFeedback.textContent) {
@@ -170,6 +171,7 @@ assetRows.addEventListener('click', async (event) => {
     const asset = assets.find((item) => String(item.id) === assetId);
     if (!asset) return;
 
+    clearImport();
     showSection('ficha');
     editingAssetId = asset.id;
     editingVersion = asset.version;
@@ -205,37 +207,40 @@ assetRows.addEventListener('click', async (event) => {
 
 statusFilter.addEventListener('change', refresh);
 cancelEditButton.addEventListener('click', () => { resetAssetForm(); showSection('equipos'); });
-exportButton.addEventListener('click', async () => {
+async function downloadCSV(url, options) {
+  const response = await fetch(url,options);
+  if (!response.ok || response.redirected || !response.headers.get('content-type')?.startsWith('text/csv'))
+    throw new Error('No se pudo descargar el CSV. Comprueba los permisos y criterios del informe.');
+  const urlObject = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = urlObject;
+  link.download = response.headers.get('content-disposition')?.match(/filename="([a-z0-9-]+\.csv)"/i)?.[1] || 'informe.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(urlObject),1000);
+}
+async function downloadInventory(url) {
   listFeedback.textContent = '';
-
-  try {
-    const response = await fetch('/api/activos/exportar');
-    if (
-      !response.ok
-      || response.redirected
-      || !response.headers.get('content-type')?.startsWith('text/csv')
-    ) {
-      throw new Error('No se pudo descargar el inventario. Inicia sesión de nuevo si es necesario.');
-    }
-
-    const downloadUrl = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = 'inventario.csv';
-    link.click();
-    URL.revokeObjectURL(downloadUrl);
-  } catch (error) {
-    listFeedback.textContent = error.message;
-  }
-});
+  try { await downloadCSV(url); }
+  catch (error) { listFeedback.textContent=error.message; }
+}
+exportButton.onclick=()=>downloadInventory('/api/exportaciones/inventario');
+document.querySelector('#export-filtered').onclick=()=>{
+  const params=new URLSearchParams({...inventoryFilters(),estado:statusFilter.value,revision:document.querySelector('#revision').value});
+  return downloadInventory('/api/exportaciones/filtrados?' + params);
+};
+document.querySelector('#export-specialized').onclick=()=>downloadInventory(
+  '/api/exportaciones/' + document.querySelector('#specialized-report').value);
 
 let inventory = [];
 const search = document.querySelector('#search');
 search.addEventListener('input', refresh);
 
+function inventoryFilters() {
+  return Object.fromEntries([...search.querySelectorAll('input')].map(input=>[input.name,input.value]));
+}
+
 function refresh() {
-  const query = {};
-  for (const input of search.querySelectorAll('input')) query[input.name] = input.value;
+  const query = inventoryFilters();
   const check = document.querySelector('#revision').value;
   const visible = filterAssets(inventory, statusFilter.value, query).filter(a =>
     !check || (check === 'Pendientes' ? revision(a) !== 'Vigente' : revision(a) === check));
@@ -258,9 +263,10 @@ function refresh() {
   }
 }
 
-function describeChange({ fecha, antes, despues, traslado, autor_id }) {
+function describeChange({ fecha, antes, despues, traslado, autor_id, accion }) {
   const date = new Date(fecha).toLocaleString('es-ES');
   const changes = [];
+  if (accion === 'importacion_json') changes.push('Importación JSON · Autor usuario #' + autor_id);
   if (traslado) {
     const place = entry => (entry.lugar || 'Sin ubicación') + (entry.numero === null ? '' : ' · Puesto ' + entry.numero);
     changes.push('Traslado · ' + place(traslado.origen) + ' → ' + place(traslado.destino));

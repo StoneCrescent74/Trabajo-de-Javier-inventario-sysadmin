@@ -1,7 +1,7 @@
 const byId = id => document.getElementById(id);
 const scope = byId('scope');
 const criteria = byId('criteria');
-let reportRows = [];
+
 
 function updatePanel() {
   const active = inventory.filter(a => a.estado === 'Activo').length;
@@ -34,29 +34,26 @@ function renderReport() {
     byId('totals').textContent = 'Revisa la RAM mínima y los días de vigencia.';
     return;
   }
-  reportRows = [['Equipo','Destino','Resultado','Motivo','ID','RAM mínima','Programa','Días','Verificado']];
   for (const a of inventory) {
     if (scope.value && roomName(a) !== scope.value) continue;
     const { status, reason } = evaluateAsset(a, rules);
     totals[status]++;
     const values = [a.nombre, roomName(a), status, reason];
-    reportRows.push([...values, a.id, rules.ram, rules.program, rules.days, a.verificado_en]);
     const row = byId('results').insertRow();
     values.forEach(value => appendCell(row, value));
     row.cells[2].className = status === 'Cumple' ? 'positive' : status === 'No cumple' ? 'negative' : 'warning';
   }
   byId('totals').textContent = Object.entries(totals).map(([label, count]) => label + ' · ' + count).join('     /     ');
-  byId('save-report').disabled = reportRows.length < 2;
+  byId('save-report').disabled = false;
 }
 
 criteria.oninput = renderReport;
 criteria.onsubmit = event => event.preventDefault();
-byId('save-report').onclick = () => {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([reportCSV(reportRows)], { type:'text/csv;charset=utf-8' }));
-  link.download = 'preparacion.csv';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+byId('save-report').onclick = async () => {
+  const params = new URLSearchParams({scope:scope.value,ram:byId('minimum').value,
+    days:byId('days').value,program:byId('program').value.trim()});
+  try { await downloadCSV('/api/exportaciones/preparacion?' + params); }
+  catch (error) { byId('totals').textContent = error.message; }
 };
 byId('revision').onchange = refresh;
 byId('clear').onclick = () => {
@@ -135,24 +132,4 @@ document.querySelectorAll('.tabs a').forEach(link => {
   };
 });
 showSection(location.hash.slice(1), false);
-byId('json-file').onchange = async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  event.target.value = '';
-  try {
-    if (file.size > 100000) throw new Error();
-    const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
-    const keys = ['nombre','tipo','marca','modelo','serie','procesador','ram_gb','gpu',
-      'almacenamiento','sistema_operativo','direccion_ip','software'];
-    if (!data || typeof data.nombre !== 'string' || !data.nombre.trim()) throw new Error();
-    for (const key of Object.keys(data)) {
-      if (!keys.includes(key) || (typeof data[key] !== 'string' &&
-          !(key === 'ram_gb' && Number.isInteger(data[key])))) throw new Error();
-      if (String(data[key]).length > (key === 'software' ? 8000 : 120)) throw new Error();
-    }
-    resetAssetForm();
-    for (const [key, value] of Object.entries(data)) assetForm.elements.namedItem(key).value = value;
-    setFormMessage('Borrador importado. Comprueba los campos y pulsa Añadir equipo.');
-  } catch { setFormMessage('JSON no válido. Usa el formato del recolector y un máximo de 100 KB.'); }
-};
 loadAssets();

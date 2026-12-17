@@ -120,15 +120,8 @@ comparisonForm.oninput = resetComparison;
 comparisonExport.onclick = async () => {
   if (!lastRequirements) return;
   try {
-    const response = await fetch('/api/comparacion/exportar',{method:'POST',
+    await downloadCSV('/api/comparacion/exportar',{method:'POST',
       headers:{'content-type':'application/json'},body:JSON.stringify(lastRequirements)});
-    if (!response.ok || response.redirected || !response.headers.get('content-type')?.startsWith('text/csv')) throw new Error();
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'comparacion-aulas.csv';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url),1000);
   } catch { comparisonFeedback.textContent = 'No se pudo descargar la comparación.'; }
 };
 

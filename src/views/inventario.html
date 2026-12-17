@@ -16,6 +16,7 @@
     <script defer src="/ubicaciones.js"></script>
     <script defer src="/comparacion.js"></script>
     <script defer src="/operaciones.js"></script>
+    <script defer src="/importaciones.js"></script>
   </head>
   <body>
     <main class="inventory-main">
@@ -173,6 +174,7 @@
             <option value="Baja">Baja</option>
           </select>
           <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
+          <button id="export-filtered" type="button">Exportar resultados filtrados</button>
         </div>
         <div class="details-grid" id="search">
           <label>Nombre o IP<input name="identity"></label>
@@ -189,7 +191,22 @@
           <label>Revisión a 90 días <select id="revision"><option value="">Todas</option><option>Pendientes</option><option>Sin verificar</option><option>Revisar</option><option>Vigente</option></select></label>
           <button id="clear" class="secondary-button">Limpiar filtros</button><span id="matches" role="status"></span>
         </div>
-        <p>El CSV incluye todos los equipos sin archivar.</p>
+        <div class="toolbar">
+          <label>Informe CSV especializado <select id="specialized-report">
+            <option value="hardware">Inventario de hardware</option>
+            <option value="software">Software instalado</option>
+            <option value="verificacion">Pendientes de verificación</option>
+            <option value="garantias">Garantías</option>
+            <option value="caducidades">Alertas de caducidad</option>
+            <option value="intervenciones">Historial de intervenciones</option>
+            <option value="incompletos">Equipos sin ubicación o información incompleta</option>
+            <option value="licencias">Licencias</option>
+            <option value="certificados">Certificados</option>
+            <option value="costes-licencias">Distribución de costes de licencias</option>
+          </select></label>
+          <button id="export-specialized" type="button">Descargar informe</button>
+        </div>
+        <small>«Descargar CSV» incluye el inventario completo sin archivar. Los CSV usan UTF-8 y separador de punto y coma.</small>
         <details>
           <summary>Distribución y comparación por ubicación</summary>
           <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
@@ -220,9 +237,24 @@
         <p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
         <details id="import">
           <summary>Importar datos del equipo desde JSON</summary>
-          <p>Ejecuta el script en tu propio equipo. Elige el archivo y revisa los campos antes de guardar. La importación sustituye el borrador por un alta nueva.</p>
+          <p>Ejecuta el recolector en un equipo autorizado. Elige el JSON y revisa si corresponde a un alta o a una ficha existente.</p>
           <a download href="/recolectar-linux.sh">Linux</a> · <a download href="/recolectar-windows.ps1">Windows</a>
           <label>Archivo JSON<input type="file" id="json-file" accept=".json"></label>
+          <div id="import-review" hidden>
+            <p id="import-match" role="status"></p>
+            <div class="toolbar">
+              <label>Equipo existente <select id="import-target"></select></label>
+              <button type="button" id="import-recheck">Revisar ficha seleccionada</button>
+              <button type="button" id="import-discard">Descartar importación</button>
+            </div>
+            <div class="table-scroll" id="import-differences" hidden>
+              <table>
+                <thead><tr><th>Campo</th><th>Actual</th><th>Recopilado</th><th>Diferencia</th><th>Aplicar</th></tr></thead>
+                <tbody id="import-rows"></tbody>
+              </table>
+              <button type="button" id="import-confirm">Confirmar actualización</button>
+            </div>
+          </div>
         </details>
         <form id="asset-form">
           <label for="nombre">Nombre</label>

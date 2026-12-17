@@ -8,6 +8,7 @@ const { Pool } = require('pg');
 const config = require('./config');
 const { hardwareFields, validatePreparationHardware } = require('./preparation-hardware');
 const { installLocationRoutes } = require('./locations');
+const { installOperationsRoutes } = require('./operations-routes');
 const { installClassroomRoutes } = require('./classroom-routes');
 const { roles, can, validSecret } = require('./security');
 const { withOrganization, createOrganization } = require('./organization');
@@ -340,6 +341,7 @@ app.patch('/api/organizacion', ...permission('administrar'), async (req, res) =>
 
 installLocationRoutes(app, pool, permission);
 installClassroomRoutes(app, pool, permission);
+installOperationsRoutes(app, pool, permission);
 
 app.get('/inventario', requireAuthentication, (request, response) => {
   response.sendFile(path.join(__dirname, 'views', 'inventario.html'));
@@ -360,6 +362,9 @@ app.post('/logout', (request, response, next) => {
 app.use((error, request, response, next) => {
   if (error.status) return response.status(error.status).json({ error: error.message });
   if (error.constraint === 'espacio_libre_coherente') return response.status(400).json({error:'El espacio libre supera la capacidad total.'});
+  if (error.constraint === 'estado_mantenimiento') return response.status(409).json({error:'Hay intervenciones que mantienen el equipo fuera de servicio.'});
+  if (error.constraint === 'plazas_licencia') return response.status(409).json({error:'La operación supera el límite de plazas de la licencia.'});
+  if (error.constraint === 'asignacion_licencia_activa') return response.status(409).json({error:'El equipo ya está asociado a esta licencia.'});
   if (error.constraint === 'puesto_exclusivo') return response.status(409).json({ error: 'El puesto ya está ocupado.' });
   if (['23503','23514'].includes(error.code)) return response.status(409).json({ error: 'Ubicación, puesto o anfitrión incompatible con la asignación.' });
   if (error.code === '23505' && error.constraint !== 'usuarios_email_key')

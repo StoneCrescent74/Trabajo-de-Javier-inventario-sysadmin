@@ -8,6 +8,7 @@ const { Pool } = require('pg');
 const config = require('./config');
 const { hardwareFields, validatePreparationHardware } = require('./preparation-hardware');
 const { installLocationRoutes } = require('./locations');
+const { installClassroomRoutes } = require('./classroom-routes');
 const { roles, can, validSecret } = require('./security');
 const { withOrganization, createOrganization } = require('./organization');
 
@@ -338,6 +339,7 @@ app.patch('/api/organizacion', ...permission('administrar'), async (req, res) =>
 });
 
 installLocationRoutes(app, pool, permission);
+installClassroomRoutes(app, pool, permission);
 
 app.get('/inventario', requireAuthentication, (request, response) => {
   response.sendFile(path.join(__dirname, 'views', 'inventario.html'));

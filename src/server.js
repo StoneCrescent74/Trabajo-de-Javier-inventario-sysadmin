@@ -6,6 +6,7 @@ const session = require('express-session');
 const connectPgSimple = require('connect-pg-simple');
 const { Pool } = require('pg');
 const config = require('./config');
+const { hardwareFields, validatePreparationHardware } = require('./preparation-hardware');
 const { installLocationRoutes } = require('./locations');
 const { roles, can, validSecret } = require('./security');
 const { withOrganization, createOrganization } = require('./organization');
@@ -166,7 +167,7 @@ function escapeFormulaAfterWhitespace(value) {
   return typeof value === 'string' && /^\s+[=+\-@＝＋－＠]/u.test(value) ? `'${value}` : value;
 }
 const fields = ['nombre','tipo','direccion_ip','sistema_operativo','estado', ...extraFields,
-  'responsable','entorno','etiquetas','proveedor','fecha_compra','fin_garantia','notas','codigo_inventario'];
+  'responsable','entorno','etiquetas','proveedor','fecha_compra','fin_garantia','notas','codigo_inventario', ...hardwareFields];
 function publicFields(prefix = '') {
   return ['id', ...fields, 'creado_en','modificado_en','verificado_en','version','ubicacion_id','puesto','anfitrion_id']
     .map(key => key === 'direccion_ip' ? `host(${prefix}direccion_ip) AS direccion_ip` :
@@ -176,7 +177,7 @@ function validated(body) {
   const asset = validateAsset(body);
   if (!asset) return null;
   const { validateManagement } = require('./management-validation');
-  return validateManagement(body, asset);
+  return validatePreparationHardware(body, asset) && validateManagement(body, asset);
 }
 function fail(status, message) { const error = new Error(message); error.status = status; throw error; }
 async function checkDuplicates(client, org, asset, id = 0) {
@@ -212,7 +213,7 @@ app.post('/api/activos', ...permission('editar'), async (req, res) => {
   if (!asset) return res.status(400).json({ error: 'Revisa los datos del equipo.' });
   const row = await withOrganization(pool, req.session.userId, 'editar', async (client, org) => {
     await checkDuplicates(client, org, asset);
-    const values = fields.map(key => asset[key] || null);
+    const values = fields.map(key => asset[key] === '' ? null : asset[key] ?? null);
     const result = await client.query(`INSERT INTO activos(organizacion_id,usuario_id,${fields.join(',')})
       VALUES ($1,$2,${fields.map((_, i) => '$' + (i+3)).join(',')}) RETURNING ${publicFields()}`,
       [org,req.session.userId,...values]);
@@ -237,7 +238,7 @@ app.put('/api/activos/:id', ...permission('editar'), async (req, res) => {
     const warranty = Object.hasOwn(asset,'fin_garantia') ? asset.fin_garantia : dateString(dates.rows[0].fin_garantia);
     if (purchase && warranty && warranty < purchase) fail(400, 'La garantía no puede terminar antes de la compra.');
     const keys = fields.filter(key => Object.hasOwn(asset, key));
-    const values = keys.map(key => asset[key] || null);
+    const values = keys.map(key => asset[key] === '' ? null : asset[key] ?? null);
     const result = await client.query(`UPDATE activos SET ${keys.map((key,i) => key+'=$'+(i+3)).join(',')}
       WHERE id=$1 AND organizacion_id=$2 RETURNING ${publicFields()}`, [id,org,...values]);
     return result.rows[0];
@@ -356,6 +357,7 @@ app.post('/logout', (request, response, next) => {
 
 app.use((error, request, response, next) => {
   if (error.status) return response.status(error.status).json({ error: error.message });
+  if (error.constraint === 'espacio_libre_coherente') return response.status(400).json({error:'El espacio libre supera la capacidad total.'});
   if (error.constraint === 'puesto_exclusivo') return response.status(409).json({ error: 'El puesto ya está ocupado.' });
   if (['23503','23514'].includes(error.code)) return response.status(409).json({ error: 'Ubicación, puesto o anfitrión incompatible con la asignación.' });
   if (error.code === '23505' && error.constraint !== 'usuarios_email_key')

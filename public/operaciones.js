@@ -59,6 +59,7 @@ function opsTable(headers, rows) {
     const row = body.insertRow();
     for (const cell of cells) {
       const node = row.insertCell();
+      node.dataset.column=headers[node.cellIndex];
       if (cell instanceof Node) node.append(cell);
       else node.textContent = cell ?? '—';
     }
@@ -70,6 +71,8 @@ function opsTable(headers, rows) {
   }
   for (const cell of body.querySelectorAll('td')) {
     if(cell.childElementCount) continue;
+    if(cell.dataset.column==='Resultado' && ['Inválida','Ambigua','Duplicada'].includes(cell.textContent)) cell.className='negative';
+    if(cell.dataset.column==='Resultado' && cell.textContent==='Válida') cell.className='positive';
     if(['Urgente','Alta','Caducado'].includes(cell.textContent)) cell.className='negative';
     if(['Pendiente','En espera','En curso'].includes(cell.textContent)) cell.className='warning';
     if(cell.textContent==='Resuelta') cell.className='positive';

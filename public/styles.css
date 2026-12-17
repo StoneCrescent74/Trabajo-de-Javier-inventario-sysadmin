@@ -253,3 +253,18 @@ meter::-webkit-meter-optimum-value {background:#3679dd;border-radius:8px}
   .labels header {display:none}
   .labels {background:white}
 }
+#bulk input {margin-block:8px}
+#bulk-status,#budget-note {font-weight:650;color:var(--hover)}
+#bulk-preview td:nth-child(3) {font-weight:650}
+#labels {white-space:normal}
+@media screen and (max-width:640px) {
+  .labels header button {display:block;margin:0 auto 8px}
+  :is(#bulk-preview,#renewal-results,#budget-lines) :is(table,tbody,thead) {display:block;width:100%}
+  :is(#bulk-preview,#renewal-results,#budget-lines) thead tr {display:flex;flex-wrap:wrap;gap:4px}
+  :is(#bulk-preview,#renewal-results,#budget-lines) th {padding:0 6px;border:0;border-radius:6px}
+  :is(#bulk-preview,#renewal-results,#budget-lines) tbody tr {display:block;border:1px solid var(--rule);border-radius:8px;padding:8px;margin-top:10px}
+  :is(#bulk-preview,#renewal-results,#budget-lines) td {display:grid;grid-template-columns:40% 1fr;gap:8px;padding:6px 2px;max-width:none;overflow-wrap:anywhere}
+  :is(#bulk-preview,#renewal-results,#budget-lines) td:last-child {border:0}
+  :is(#bulk-preview,#renewal-results,#budget-lines) td::before {content:attr(data-column);font-weight:600;color:var(--muted)}
+  :is(#bulk-preview,#renewal-results,#budget-lines) td[colspan] {display:block}
+}

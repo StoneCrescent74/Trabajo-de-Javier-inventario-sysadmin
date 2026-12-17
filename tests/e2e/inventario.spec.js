@@ -681,7 +681,8 @@ async function evidence(page,name,selector){
     await page.mouse.move(0,0);
     await page.waitForTimeout(100);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({path:process.env.EVIDENCIAS_7+'/'+name+'-'+width+'.png'});
+    const capture=width===390 && selector!=='header'?page.locator(selector):page;
+    await capture.screenshot({path:process.env.EVIDENCIAS_7+'/'+name+'-'+width+'.png'});
   }
   await page.setViewportSize({width:1366,height:768});
 }

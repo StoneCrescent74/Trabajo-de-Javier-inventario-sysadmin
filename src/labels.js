@@ -5,7 +5,7 @@ const {fail}=require('./operations-values');
 function labelOrigin(base,production){
   let url;
   try {url=new URL(base);} catch {fail(400,'Configura QR_BASE_URL con el origen del inventario.');}
-  const host=url.hostname;
+  const host=url.hostname.replace(/\.$/,'');
   const local=!production && host==='localhost';
   if(url.username||url.password||url.search||url.hash||url.pathname!=='/'||
     (!local && (url.protocol!=='https:' || !host.includes('.') || host.endsWith('.localhost') || isIP(host) || host.startsWith('['))) ||

@@ -1,6 +1,6 @@
 const express=require('express');
 const Papa=require('papaparse');
-const {createHmac,timingSafeEqual}=require('node:crypto');
+const {createHmac,createHash,timingSafeEqual}=require('node:crypto');
 const {isIP}=require('node:net');
 const {inventoryColumns}=require('./export-routes');
 const {serialKey}=require('./asset-identity');
@@ -44,10 +44,19 @@ function explain(raw){
   if(!raw.nombre||!raw.sistema_operativo) return 'Falta el nombre o el sistema operativo.';
   if(!['PC','Portátil','Servidor','Máquina virtual'].includes(raw.tipo)) return 'Tipo de equipo no reconocido.';
   if(!['Activo','En mantenimiento','Baja'].includes(raw.estado)) return 'Estado operativo no reconocido.';
-  if(raw.direccion_ip && !isIP(raw.direccion_ip)) return 'Dirección IP no válida.';
+  if(raw.direccion_ip && (!isIP(raw.direccion_ip)||raw.direccion_ip.includes('%'))) return 'Dirección IP no válida.';
   if(raw.ram_gb && !/^[1-9]\d{0,6}$/.test(raw.ram_gb)) return 'La RAM debe ser un entero positivo.';
   if(raw.fecha_compra && raw.fin_garantia && raw.fecha_compra>raw.fin_garantia) return 'La garantía termina antes de la compra.';
-  return 'Revisa fechas, entorno, hardware, software (programa | versión) y longitud de los campos.';
+  if(raw.entorno && !['Producción','Pruebas','Desarrollo'].includes(raw.entorno)) return 'Entorno no reconocido.';
+  if(raw.software && raw.software.split('\n').some(line=>line.split('|').length!==2 || line.split('|').some(v=>!v.trim())))
+    return 'Software incorrecto. Escribe programa | versión por línea.';
+  for(const field of ['fecha_compra','fin_garantia']) if(raw[field] && !require('./management-validation').validDate(raw[field]))
+    return 'Fecha incorrecta en '+field+'. Usa AAAA-MM-DD.';
+  for(const field of ['almacenamiento_total_gb','almacenamiento_libre_gb']) if(raw[field] && !/^\d{1,9}$/.test(raw[field]))
+    return 'Capacidad incorrecta en '+field+'. Usa un entero en GB.';
+  if(raw.almacenamiento_total_gb && Number(raw.almacenamiento_libre_gb)>Number(raw.almacenamiento_total_gb))
+    return 'El espacio libre supera la capacidad total.';
+  return 'Revisa tipo de almacenamiento, virtualización y longitud de los campos.';
 }
 
 function review(records,existing,validate) {
@@ -104,17 +113,18 @@ function installBulk(app,pool,permission,{validated,insertAsset,organizationEven
   });
   app.post(base+'confirmar',...permission('editar'),raw,async(req,res)=>{
     const token=req.get('X-Revision')||'';
+    const fingerprint=createHash('sha256').update(token).digest('hex');
     const expires=Number(token.split('.')[0]);
     if(req.get('X-Confirmar')!=='si'||!/^\d{13}\.\w{64}$/.test(token)||expires<Date.now()) fail(409,'Confirma una revisión vigente.');
     const result=await withOrganization(pool,req.session.userId,'editar',async(db,org)=>{
       const batch=await inspect(db,org,req,expires);
       if(!timingSafeEqual(Buffer.from(token),Buffer.from(batch.token))||!batch.valid.length ||
-        (await db.query('SELECT 1 FROM eventos_organizacion WHERE organizacion_id=$1 AND revision_csv=$2',[org,token])).rowCount)
+        (await db.query('SELECT 1 FROM eventos_organizacion WHERE organizacion_id=$1 AND revision_csv=$2',[org,fingerprint])).rowCount)
         fail(409,'El lote ha cambiado o ya se importó. Repite la revisión.');
       for(const a of batch.valid) await insertAsset(db,org,req.session.userId,a);
       const counts={};
       for(const row of batch.report) counts[row.estado]=(counts[row.estado]||0)+1;
-      await organizationEvent(db,org,req.session.userId,'importacion_csv',JSON.stringify(counts),token);
+      await organizationEvent(db,org,req.session.userId,'importacion_csv',JSON.stringify(counts),fingerprint);
       return {creados:batch.valid.length,omitidos:batch.report.length-batch.valid.length};
     });
     res.status(201).json(result);

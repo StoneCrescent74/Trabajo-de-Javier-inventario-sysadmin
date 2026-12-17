@@ -256,7 +256,7 @@ describe('altas masivas y etiquetas',()=>{
     expect(report.map(r=>r.estado)).toEqual(['Duplicada','Duplicada','Ambigua']);
   });
   it('rechaza bases QR locales, direcciones IP y credenciales en producción',()=>{
-    for(const base of ['http://localhost:3000','https://127.0.0.1','https://192.168.10.2','https://u:p@example.org','https://[::1]'])
+    for(const base of ['http://localhost:3000','https://127.0.0.1','https://192.168.10.2','https://u:p@example.org','https://[::1]','https://localhost.'])
       expect(()=>labels.labelOrigin(base,true)).toThrow();
     expect(labels.labelOrigin('https://centro.example/',true)).toBe('https://centro.example');
   });
@@ -283,7 +283,7 @@ describe('estimación y revisión de activos',()=>{
       {edad:5,ciclo:6,averias:2,dias:30,coste:'49,90'});
     expect(rows).toHaveLength(2);
     expect(rows[0][2]).toBe('2026-02-28');
-    for(const reason of ['Antigüedad','Garantía vencida','2 averías','49,90'.replace(',','.'),'27 días']) expect(rows[0][4]).toContain(reason);
+    for(const reason of ['Antigüedad','Garantía vencida','2 averías','49.90','27 días']) expect(rows[0][4]).toContain(reason);
     expect(rows[1][4]).toContain('desconocida');
   });
   it('no permite enlaces, HTML ni líneas de tabla inyectadas en Markdown',()=>{

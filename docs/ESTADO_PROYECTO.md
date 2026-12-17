@@ -77,7 +77,8 @@ Playwright necesitó mover al final la prueba que agota el límite de acceso. La
 - Fase 2 — ubicaciones, puestos, traslados e historial implementados y probados localmente.
 - Fase 3 — comparación de aulas, perfiles y CSV implementados y probados localmente.
 - Fase 4 — mantenimiento, licencias, certificados, garantías y costes implementados y probados localmente.
-- Fases posteriores — pendientes de autorización y ejecución. Incluyen importaciones y exportaciones, dashboard, mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
+- Fase 5 — importación JSON selectiva y exportaciones CSV implementadas y probadas localmente.
+- Fases posteriores — pendientes de autorización y ejecución. Incluyen dashboard, mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
 
 ## Errores conocidos y límites
 
@@ -188,6 +189,45 @@ Se usaron las dependencias fijadas del proyecto, PostgreSQL 16.16 temporal y Chr
 
 La rama `fase-4-mantenimiento` parte de `ecb4f92`. La conexión a GitHub solicitó credenciales de escritura, por lo que la fase queda respaldada mediante un archivo Git con historial completo. Se conservan las copias anteriores.
 
+## Fase 5 — importaciones JSON y exportaciones CSV
+
+### Importación de un equipo
+
+- En **Nueva ficha → Importar datos del equipo desde JSON**, un administrador o técnico puede cargar un JSON UTF-8 de hasta 100 KB. El servidor comprueba tamaño, estructura, campos y tipos. Los recolectores de Windows y Linux generan un fichero local y requieren que el usuario autorice su carga. Registran la capacidad total aparente de los discos detectados en GB decimales redondeados, sin deducir espacio libre ni tipo de disco.
+- La revisión busca por serie fiable y, si figura en el archivo, por código de inventario. El código solo sirve para identificar la ficha. Las series genéricas no cuentan. El nombre y la IP pueden generar un aviso de duplicado durante el guardado, pero se requiere una identificación fiable o la selección manual de una ficha. Las coincidencias múltiples requieren seleccionar el destino. Un activo archivado queda fuera de las actualizaciones.
+- El alta se confirma mediante **Añadir equipo** y la actualización mediante casillas de selección. La vista señala valores nuevos, modificados, iguales o desconocidos. Un dato desconocido deja intacto el valor registrado. La revisión firmada está vinculada al usuario, a su organización y a la versión de la ficha y caduca en 15 minutos. Si la ficha cambió, se solicita otra revisión.
+- La actualización aplica exclusivamente los campos técnicos aceptados. La ubicación, los datos administrativos, las relaciones y la identidad interna se conservan. Se registra la acción y el autor en el historial y se invalida la verificación al cambiar datos técnicos. Una confirmación sin cambios deja intactos el historial y la versión.
+- La migración 007 amplía la acción del historial de activos. Se conservan las instantáneas y las reglas de las fases anteriores.
+
+### Formato de los informes
+
+- **Descargar CSV** exporta todo el inventario sin archivar. **Exportar resultados filtrados** vuelve a aplicar los filtros en el servidor a todo el inventario de la organización. **Informe CSV especializado** ofrece hardware, software instalado, equipos pendientes de verificar, garantías, caducidades, intervenciones, fichas incompletas, licencias, certificados y reparto de costes de licencias. Preparación y comparación de aulas usan el mismo formato.
+- Todos los informes solicitados desde el navegador verifican la organización y el permiso de exportación en el servidor. Se usan cabeceras explícitas en español y no se vuelcan objetos internos ni credenciales. Los informes de operaciones reutilizan los cálculos de caducidad y costes de la Fase 4.
+- El formato es UTF-8 con BOM, separador de punto y coma y finales CRLF. Los importes y decimales usan coma sin separador de miles, el signo negativo se conserva en valores numéricos válidos y un valor desconocido queda vacío. Las fechas naturales usan AAAA-MM-DD y los instantes incluyen UTC en formato ISO 8601. Los nombres de archivo incluyen la fecha de Europe/Madrid.
+- Si Excel o LibreOffice solicitan las opciones de importación, elige UTF-8, separador de punto y coma, delimitador de texto comillas dobles y configuración regional española. Se conservan cabeceras en listados vacíos y se protegen fórmulas en columnas de texto, incluso con espacios, tabulaciones o caracteres de control al principio.
+
+### Verificación de la Fase 5
+
+Se usaron PostgreSQL 16.16 temporal y Chrome local, con las dependencias fijadas del proyecto. La demostración creó datos sintéticos, detectó un equipo por serie, aplicó selectivamente el cambio de 8 a 16 GB de RAM y de 256 a 512 GB de capacidad total, conservó su identidad, aula y responsable y comprobó el CSV filtrado descargado. Los formatos Windows y Linux se cubrieron con ficheros de prueba. Se verificó el recolector real en Linux; no se ejecutó PowerShell en Windows.
+
+| Prueba | Resultado |
+| --- | --- |
+| `npm run test:cliente` | 9/9 aprobadas |
+| `npm run test:servidor` | 23/23 aprobadas |
+| `npm run test:integracion` | 1/1 aprobada |
+| `npm run test:e2e -- --workers=1` | 24/24 aprobadas |
+
+### Commits de implementación y pruebas
+
+- `e3e91d9` — Validación JSON, diferencias y control de versión.
+- `dad12f3` — Formato CSV reutilizable e informes.
+- `e9dde9f` — Interfaz de revisión y descarga, y capacidad registrada por los recolectores.
+- `9bcbdbc` — Confirmación de alta importada.
+- `be65f4e` — Bloqueo de ficha y autoría visible.
+- `089f440` — Pruebas de importación, formato y descargas.
+
+La rama `fase-5-importaciones-csv` parte de `cf8e7cb`. GitHub siguió solicitando credenciales de escritura. Se conserva una copia Git verificada de esta fase y las copias anteriores.
+
 ## Próximo paso recomendado
 
-La Fase 5 queda pendiente de autorización. Antes de operar sobre una instalación real sigue pendiente ensayar la migración con una copia autorizada de los datos.
+La Fase 6 queda pendiente de autorización. Antes de operar sobre una instalación real sigue pendiente ensayar la migración con una copia autorizada de sus datos.

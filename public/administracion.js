@@ -25,6 +25,7 @@ async function loadMembers() {
     for (const role of ['Lector','Tecnico','Administrador']) select.add(new Option(role, role));
     select.value = member.rol;
     select.onchange = async () => {
+      if(!confirm('¿Cambiar el rol de '+member.email+' a '+select.value+'?')) {select.value=member.rol;return;}
       try {
         await adminRequest('/api/usuarios/' + member.id, 'PATCH', {rol:select.value});
         if (member.rol === 'Administrador' && member.id && select.value !== member.rol) location.reload();

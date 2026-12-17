@@ -33,7 +33,7 @@ async function dashboard(pool,org,loadAssets) {
   const [assets,ops,stats,events]=await Promise.all([
     loadAssets(org),loadOperations(pool,org),
     pool.query(`SELECT (SELECT sum(coste_real) FROM intervenciones WHERE organizacion_id=$1) AS coste,
-      (SELECT sum(filas*columnas) FROM ubicaciones WHERE organizacion_id=$1) -
+      (SELECT nullif(sum(filas*columnas),0) FROM ubicaciones WHERE organizacion_id=$1) -
       (SELECT count(*) FROM activos WHERE organizacion_id=$1 AND NOT archivado AND puesto IS NOT NULL) AS libres`,[org]),
     pool.query(`SELECT h.fecha,h.accion,a.nombre,'equipos' AS entidad,a.id AS equipo
       FROM historial h JOIN activos a ON a.id=h.activo_id WHERE a.organizacion_id=$1 AND NOT a.archivado

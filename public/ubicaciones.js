@@ -184,7 +184,7 @@ document.addEventListener('mostrar-ubicaciones', async event => {
         if(free.length) box.append(element('p',roomName(room)+' · '+free.length+' libres · '+free.join(', ')));
         total+=free.length;
       }
-      box.append(element('strong',total+' puestos libres en planos configurados'));
+      box.append(element('strong',locations.some(r=>r.filas*r.columnas) ? total+' puestos libres en planos configurados' : 'No hay planos configurados. Capacidad desconocida.'));
     }
   } catch (error) { locationFeedback.textContent = error.message; }
 });

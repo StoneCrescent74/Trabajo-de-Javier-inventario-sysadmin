@@ -68,6 +68,12 @@ function opsTable(headers, rows) {
     cell.colSpan = headers.length;
     cell.textContent = 'Sin registros para esta consulta.';
   }
+  for (const cell of body.querySelectorAll('td')) {
+    if(cell.childElementCount) continue;
+    if(['Urgente','Alta','Caducado'].includes(cell.textContent)) cell.className='negative';
+    if(['Pendiente','En espera','En curso'].includes(cell.textContent)) cell.className='warning';
+    if(cell.textContent==='Resuelta') cell.className='positive';
+  }
   wrapper.append(table);
   tableControls(table);
   return wrapper;
@@ -252,6 +258,12 @@ function renderInterventions() {
     const summary = document.createElement('p');
     summary.textContent = selected ? 'Coste acumulado estimado ' + opsMoney(selected.mantenimiento_estimado) +
       ' · Real ' + opsMoney(selected.mantenimiento_real) + ' · Averías registradas ' + selected.averias : records.length + ' intervenciones';
+    if(!selected) {
+      const known=records.filter(row=>row.coste_real!=null);
+      const cents=known.reduce((sum,row)=>sum+BigInt(row.coste_real.replace('.','')),0n);
+      const total=known.length ? (cents/100n)+','+String(cents%100n).padStart(2,'0')+' €' : 'Sin datos';
+      summary.textContent='Coste real registrado · '+total+' · '+(records.length-known.length)+' sin importe';
+    }
     opsResults.replaceChildren(summary,opsTable(['Fecha','Equipo','Intervención','Tipo','Estado','Prioridad','Técnico',
       'Estimado','Real','Acciones'],rows));
     if (canEditInterventions() && opsData.activos.some(a=>!a.archivado)) opsResults.prepend(opsButton('Nueva intervención',()=>interventionEditor()));
@@ -307,7 +319,9 @@ function renderLicenses() {
       if (!row.equipos.length) associated.textContent='Sin asignaciones';
       const actions=[opsButton('Historial',()=>opsHistory('licencias',row.id,row.nombre))];
       if (canManageOperations()) {
-        actions.push(opsButton('Editar',()=>licenseEditor(row)),opsButton('Asignar equipo',()=>assignmentEditor(row)));
+        actions.push(opsButton('Editar',()=>licenseEditor(row)));
+        if(row.disponibles!==0 && opsData.activos.some(a=>!a.archivado && !row.equipos.some(r=>r.id===a.id)))
+          actions.push(opsButton('Asignar equipo',()=>assignmentEditor(row)));
         if (row.tipo!=='Perpetua') actions.push(opsButton('Renovar',()=>renewalEditor('licencias',row)));
       }
       return [row.nombre,row.tipo,row.plazas ?? 'Ilimitadas',row.asignadas,row.disponibles ?? 'Sin límite',
@@ -324,7 +338,7 @@ function renderCertificates() {
 }
 function renderWarranties() {
   opsResults.append(opsTable(['Activo','Compra','Fin de garantía','Acciones'],
-    opsData.activos.map(row=>[row.nombre,row.fecha_compra,row.garantia_sin_caducidad ? 'Sin caducidad' : row.fin_garantia || 'Fecha desconocida',
+    opsData.activos.filter(a=>!a.archivado).map(row=>[row.nombre,row.fecha_compra,row.garantia_sin_caducidad ? 'Sin caducidad' : row.fin_garantia || 'Fecha desconocida',
       rowActions(opsButton('Historial',()=>opsHistory('garantias',row.id,row.nombre)),
         ...(canManageOperations() ? [opsButton('Gestionar',()=>warrantyEditor(row))] : []))])));
 }

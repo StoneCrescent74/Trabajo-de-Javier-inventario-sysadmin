@@ -354,7 +354,8 @@ app.post('/logout', (request, response, next) => {
 
 app.use((error, request, response, next) => {
   if (error.type === 'entity.too.large') return response.status(413).json({error:'El archivo supera el límite de 100 KB.'});
-  if (error.status) return response.status(error.status).json({ error: error.message });
+  if (error.type === 'entity.parse.failed') return response.status(400).json({error:'El contenido JSON no es válido.'});
+  if (error.status>=400 && error.status<500) return response.status(error.status).json({ error: error.message });
   if (error.constraint === 'espacio_libre_coherente') return response.status(400).json({error:'El espacio libre supera la capacidad total.'});
   if (error.constraint === 'estado_mantenimiento') return response.status(409).json({error:'Hay intervenciones que mantienen el equipo fuera de servicio.'});
   if (error.constraint === 'plazas_licencia') return response.status(409).json({error:'La operación supera el límite de plazas de la licencia.'});
@@ -369,6 +370,6 @@ app.use((error, request, response, next) => {
   return response.status(500).send('Ha ocurrido un error. Inténtalo de nuevo más tarde.');
 });
 
-app.listen(config.PORT, '0.0.0.0', () => {
+app.listen(config.PORT, process.env.LOCAL_ONLY === '1' ? '127.0.0.1' : '0.0.0.0', () => {
   console.log(`Inventario SysAdmin escuchando en el puerto ${config.PORT} (${config.NODE_ENV})`);
 });

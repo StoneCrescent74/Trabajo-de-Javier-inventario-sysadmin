@@ -107,7 +107,7 @@ async function loadArchive() {
     }
   } catch { box.textContent = 'No se pudo cargar el archivo.'; }
 }
-const sections = ['equipos', 'ficha', 'informe', 'archivo', 'administracion', 'ubicaciones'];
+const sections = ['equipos', 'ficha', 'informe', 'archivo', 'administracion', 'ubicaciones', 'operaciones'];
 function showSection(id, push = true) {
   if (!sections.includes(id)) id = 'equipos';
   if (currentUser && ((id === 'ficha' && currentUser.rol === 'Lector') ||
@@ -122,6 +122,7 @@ function showSection(id, push = true) {
   byId('metrics').hidden = id !== 'equipos';
   if (id === 'archivo') loadArchive();
   if (id === 'informe') renderReport();
+  if (id === 'operaciones') document.dispatchEvent(new Event('mostrar-operaciones'));
   if (id === 'ubicaciones') document.dispatchEvent(new Event('mostrar-ubicaciones'));
   window.scrollTo(0, 0);
 }

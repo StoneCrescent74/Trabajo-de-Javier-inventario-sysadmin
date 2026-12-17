@@ -15,6 +15,7 @@
     <script defer src="/administracion.js"></script>
     <script defer src="/ubicaciones.js"></script>
     <script defer src="/comparacion.js"></script>
+    <script defer src="/operaciones.js"></script>
   </head>
   <body>
     <main class="inventory-main">
@@ -26,7 +27,7 @@
       </header>
 
       <p id="identity" role="status"></p>
-      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#ubicaciones">Ubicaciones</a><a href="#archivo">Archivo</a><a href="#administracion" hidden>Administración</a></nav>
+      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#ubicaciones">Ubicaciones</a><a href="#operaciones">Mantenimiento</a><a href="#archivo">Archivo</a><a href="#administracion" hidden>Administración</a></nav>
       <div id="metrics"></div>
       <section hidden id="informe">
         <h2>Comparar aulas</h2>
@@ -116,6 +117,25 @@
           <button type="button" id="move-confirm" disabled>Confirmar traslado</button>
           <ul id="move-preview" aria-live="polite"></ul>
         </form>
+      </section>
+      <section hidden id="operaciones">
+        <h2>Mantenimiento y vencimientos</h2>
+        <div class="toolbar" id="operations-tabs" aria-label="Consultas de mantenimiento">
+          <button type="button" data-view="intervenciones">Intervenciones</button>
+          <button type="button" data-view="licencias">Licencias</button>
+          <button type="button" data-view="certificados">Certificados manuales</button>
+          <button type="button" data-view="garantias">Garantías</button>
+          <button type="button" data-view="avisos">Avisos internos</button>
+          <button type="button" data-view="costes">Costes</button>
+        </div>
+        <p id="operations-feedback" role="status"></p>
+        <div id="operations-filters" class="details-grid"></div>
+        <div id="operations-results"></div>
+        <dialog id="operations-dialog" aria-labelledby="operations-dialog-title">
+          <h3 id="operations-dialog-title"></h3>
+          <div id="operations-dialog-body"></div>
+          <form method="dialog"><button>Cerrar</button></form>
+        </dialog>
       </section>
       <section hidden id="administracion">
         <h2>Administración de organización</h2>

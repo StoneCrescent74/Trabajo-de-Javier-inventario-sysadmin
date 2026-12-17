@@ -362,3 +362,9 @@ dialog pre { font:inherit; line-height:1.55; }
 #comparison-results details { min-width: 13rem; }
 #comparison-results details ul { max-height: 18rem; overflow: auto; padding-inline-start: 1.3rem; }
 #comparison-results details li { margin-block: .45rem; }
+
+#operations-tabs { flex-wrap: wrap; margin-block: .6rem; }
+#operations-tabs button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }
+#operations-filters { margin-block: .75rem; }
+#operations-results .table-scroll { margin-block: .6rem 1rem; }
+#operations-dialog { max-width: min(52rem, 92vw); max-height: 85vh; overflow: auto; }

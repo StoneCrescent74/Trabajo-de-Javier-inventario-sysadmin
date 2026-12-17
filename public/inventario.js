@@ -82,7 +82,7 @@ function renderAssets(assets) {
       createActionButton('Ficha', 'detail'),
     );
     if (currentUser?.rol !== 'Lector') actions.append(createActionButton('Verificar', 'verify'), createActionButton('Editar', 'edit'));
-    actions.append(createActionButton('Historial', 'history'));
+    actions.append(createActionButton('Historial', 'history'), createActionButton('Reparaciones', 'maintenance'));
     if (currentUser?.rol === 'Administrador') actions.append(createActionButton('Eliminar', 'delete', 'delete-button'));
     row.append(actions);
     assetRows.append(row);
@@ -158,6 +158,7 @@ assetRows.addEventListener('click', async (event) => {
     if (window.confirm('¿Has comprobado personalmente los datos de este equipo?')) await changeState(assetId, 'verificar');
     return;
   }
+  if (button.dataset.action === 'maintenance') return openMaintenance(assetId);
   if (button.dataset.action === 'history') return showHistory(assetId);
   if (button.dataset.action === 'edit') {
     const response = await fetch('/api/activos');

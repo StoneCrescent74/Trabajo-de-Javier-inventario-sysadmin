@@ -36,13 +36,17 @@ function readFilters(query) {
 }
 const project = (columns,rows)=>[columns.map(([,label])=>label),...rows.map(row=>columns.map(([key])=>row[key]))];
 
+function filteredAssets(assets,query){
+      const {state,review,fields}=readFilters(query);
+      return filterAssets(assets,state,fields).filter(a=>!review ||
+        (review==='Pendientes' ? revision(a)!=='Vigente' : revision(a)===review));
+}
+
 function inventoryRows(kind, assets, query) {
   switch (kind) {
     case 'inventario': return project(inventoryColumns,assets);
     case 'filtrados': {
-      const {state,review,fields}=readFilters(query);
-      const filtered=filterAssets(assets,state,fields).filter(a=>!review ||
-        (review==='Pendientes' ? revision(a)!=='Vigente' : revision(a)===review));
+      const filtered=filteredAssets(assets,query);
       return project(inventoryColumns,filtered);
     }
     case 'hardware': return project([...identityColumns,...locationColumns,...hardwareColumns],assets);
@@ -132,6 +136,21 @@ async function operationRows(kind,data,pool,org,f) {
 }
 
 function installExportRoutes(app,pool,permission,loadAssets) {
+  const reports=require('./reports');
+  for(const kind of ['resumen','caducidades']) for(const format of ['md','json']){
+    app.get('/api/exportaciones/'+kind+'.'+format,...permission('exportar'),async(req,res)=>{
+      const org=req.member.organizacion_id;
+      if(kind==='resumen'){
+        const rows=reports.summary(filteredAssets(await loadAssets(org),req.query));
+        return reports.sendReport(res,kind,format,rows);
+      }
+      const ops=await loadOperations(pool,org);
+      reports.sendReport(res,kind,format,reports.notices(ops,req.query),ops.hoy);
+    });
+  }
+  for(const csv of [false,true]) app.get('/api/renovacion'+(csv?'/csv':''),...permission(csv?'exportar':'consultar'),async(req,res)=>{
+    reports.sendRenewal(res,await loadOperations(pool,req.member.organizacion_id),req.query,csv);
+  });
   async function send(req,res,kind) {
     const org=req.member.organizacion_id;
     const assetReports=['inventario','filtrados','hardware','software','verificacion','incompletos','preparacion'];

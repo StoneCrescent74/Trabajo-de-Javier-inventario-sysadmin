@@ -407,6 +407,7 @@ function renderOperations() {
   opsFilters.replaceChildren();
   opsResults.replaceChildren();
   opsViews[opsView]();
+  if(opsView==='avisos') addFormats(opsFilters,'caducidades',()=>opsParams,opsFeedback);
   if(opsView!=='costes') opsFilters.append(opsButton('Descargar CSV',async()=>{
     const report=({intervenciones:'mantenimiento',avisos:'caducidades'})[opsView]||opsView;
     try { await downloadCSV('/api/exportaciones/'+report+'?'+new URLSearchParams(opsParams)); }

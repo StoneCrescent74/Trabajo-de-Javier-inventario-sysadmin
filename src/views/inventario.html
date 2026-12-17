@@ -21,6 +21,7 @@
     <script defer src="/dashboard.js"></script>
     <script defer src="/navigation.js"></script>
     <script defer src="/lotes.js"></script>
+    <script defer src="/informes.js"></script>
   </head>
   <body>
     <aside id="sidebar" hidden>
@@ -238,6 +239,7 @@
           </select></label>
           <button id="export-specialized" type="button">Descargar informe</button>
         </div>
+        <div class="toolbar" id="summary-downloads"><strong>Resumen con filtros activos</strong></div>
         <small>«Descargar CSV» incluye el inventario completo sin archivar. Los CSV usan UTF-8 y separador de punto y coma.</small>
         </details>
         <p id="applied"></p><button id="advanced" aria-controls="search" aria-expanded="false">Filtros técnicos</button>
@@ -257,6 +259,20 @@
           <button id="clear" class="secondary-button">Limpiar filtros</button><span id="matches" role="status"></span>
           <a id="labels" target="_blank" rel="noopener" hidden>Etiquetas QR</a>
         </div>
+        <details id="renewal">
+          <summary>Planificar la renovación de equipos</summary>
+          <p>Revisa todos los equipos sin archivar de la organización. El fin de ciclo se calcula desde la compra. Es una fecha orientativa y no implica sustituir el equipo.</p>
+          <form id="renewal-form" class="details-grid">
+            <label>Antigüedad (años)<input type="number" name="edad" min="1" max="100" value="5" required></label>
+            <label>Ciclo previsto (años)<input type="number" name="ciclo" min="1" max="100" value="6" required></label>
+            <label>Antelación (días)<input type="number" name="dias" min="1" max="3650" value="90" required></label>
+            <label>Averías desde<input type="number" name="averias" min="1" max="100" value="2" required></label>
+            <label>Mantenimiento desde (€)<input name="coste" inputmode="decimal" placeholder="Sin umbral"></label>
+            <button>Revisar equipos</button>
+            <button type="button" id="renewal-csv" hidden>Renovación CSV</button>
+          </form>
+          <p role="status" id="renewal-note"></p><div id="renewal-results"></div>
+        </details>
         <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
         <div class="table-scroll">
           <table>

@@ -238,13 +238,16 @@ assetRows.addEventListener('click', async (event) => {
 statusFilter.addEventListener('change', refresh);
 cancelEditButton.addEventListener('click', () => { resetAssetForm(); showSection('equipos'); });
 async function downloadCSV(url, options) {
+  return downloadFile(url,'text/csv',options);
+}
+async function downloadFile(url,type,options) {
   const response = await fetch(url,options);
-  if (!response.ok || response.redirected || !response.headers.get('content-type')?.startsWith('text/csv'))
-    throw new Error('No se pudo descargar el CSV. Comprueba los permisos y criterios del informe.');
+  if (!response.ok || response.redirected || !response.headers.get('content-type')?.startsWith(type))
+    throw new Error('No se pudo descargar el informe. Comprueba los permisos y criterios del informe.');
   const urlObject = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = urlObject;
-  link.download = response.headers.get('content-disposition')?.match(/filename="([a-z0-9-]+\.csv)"/i)?.[1] || 'informe.csv';
+  link.download = response.headers.get('content-disposition')?.match(/filename="([a-z0-9-]+\.(?:csv|md|json))"/i)?.[1] || 'informe.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(urlObject),1000);
 }

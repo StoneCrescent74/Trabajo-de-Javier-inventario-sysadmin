@@ -78,7 +78,8 @@ Playwright necesitó mover al final la prueba que agota el límite de acceso. La
 - Fase 3 — comparación de aulas, perfiles y CSV implementados y probados localmente.
 - Fase 4 — mantenimiento, licencias, certificados, garantías y costes implementados y probados localmente.
 - Fase 5 — importación JSON selectiva y exportaciones CSV implementadas y probadas localmente.
-- Fases posteriores — pendientes de autorización y ejecución. Incluyen dashboard, mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
+- Fase 6 — panel operativo y experiencia de usuario implementados y probados localmente.
+- Fases posteriores — pendientes de autorización y ejecución. Incluyen mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
 
 ## Errores conocidos y límites
 
@@ -228,6 +229,45 @@ Se usaron PostgreSQL 16.16 temporal y Chrome local, con las dependencias fijadas
 
 La rama `fase-5-importaciones-csv` parte de `cf8e7cb`. GitHub siguió solicitando credenciales de escritura. Se conserva una copia Git verificada de esta fase y las copias anteriores.
 
-## Próximo paso recomendado
+## Fase 6 — panel operativo y experiencia de usuario
 
-La Fase 6 queda pendiente de autorización. Antes de operar sobre una instalación real sigue pendiente ensayar la migración con una copia autorizada de sus datos.
+La rama `fase-6-dashboard` parte de `fase-5-importaciones-csv` en `3d60186`. No requiere una migración nueva ni añade dependencias. Se conservan las fases anteriores.
+
+- El inicio de sesión lleva al panel. La barra lateral agrupada se pliega en escritorio y abre un menú de dos columnas en móvil. Hay búsqueda por nombre o IP, organización, identificador y rol. Los accesos rápidos respetan los permisos y las acciones que requieren equipos aparecen al disponer de ellos.
+- `GET /api/panel` exige permiso de consulta y utiliza la organización de la sesión. Combina el inventario completo sin archivar, operaciones y consultas de PostgreSQL. Muestra seis indicadores principales y distribuciones por ubicación, sistema, memoria, tipo, entorno y estado. El detalle de las últimas seis actividades omite los datos de auditoría administrativa, autores e instantáneas. Las fichas archivadas quedan fuera de la actividad de equipos.
+- La revisión pendiente suma equipos sin verificar y verificaciones de más de 90 días. La verificación caducada incluye solo estas últimas. Las fichas incompletas reutilizan los siete campos del informe de la Fase 5. El responsable se controla por separado.
+- Las intervenciones abiertas excluyen resueltas y canceladas. Alta y Urgente se cuentan por separado. El coste real acumula los importes conocidos de todas las intervenciones, incluidas las cerradas, y distingue cero de ausencia de datos. Se cuentan todas las asignaciones vigentes y solo las plazas disponibles de licencias limitadas.
+- Los puestos libres se calculan sobre planos configurados descontando puestos ocupados. Sin planos la capacidad es desconocida. Las caducidades usan la fecha de Madrid y el semáforo de la Fase 4. La matriz destaca los cuatro intervalos de atención y enlaza al listado completo, que también diferencia fechas desconocidas y ausencia de caducidad.
+- Los enlaces de indicadores llevan a las consultas correspondientes. Los filtros de equipos y operaciones se conservan en el fragmento de la URL. La ficha de consulta se abre sobre el listado y al cerrarla se mantienen la posición y la página. Las tablas de equipos, preparación individual y operaciones admiten ordenación y páginas de 12 filas. La comparación conserva su orden de recomendación. El CSV de mantenimiento filtrado recoge el estado actual por intervención. El informe histórico conserva sus eventos.
+- Se han aplicado estilos compartidos a las vistas públicas y privadas. El asistente se abre desde la cabecera. Los formularios de equipos tienen grupos y validaciones de fecha, RAM, espacio y software. La acción antes titulada Eliminar se llama Archivar. Se confirma el archivo, la restauración, la liberación de plazas y el cambio de rol.
+- Archivos principales en `src/dashboard.js`, `src/server.js`, `src/export-routes.js`, `src/views/inventario.html`, `public/dashboard.js`, `public/navigation.js`, `public/styles.css`, `public/panel.js`, `public/asset-filters.js`, `public/operation-filters.js`, `public/inventario.js` y `public/operaciones.js`.
+
+### Verificación de la Fase 6
+
+El 17 de diciembre de 2026 se ejecutó la suite con PostgreSQL 16.16 en loopback, Chrome local y Playwright. Se corrigió una declaración de variable repetida en la prueba de integración añadida antes de la ejecución final.
+
+| Ejecución final | Aprobadas | Fallidas | Omitidas |
+| --- | ---: | ---: | ---: |
+| npm run test:cliente | 10 | 0 | 0 |
+| npm run test:servidor | 24 | 0 | 0 |
+| npm run test:integracion | 1 | 0 | 0 |
+| npm run test:e2e -- --workers=1 --reporter=list | 27 | 0 | 0 |
+| Total | 62 | 0 | 0 |
+
+La integración verifica aislamiento del panel, permisos y ausencia de información restringida. Playwright cubre inicio sin equipos, tres roles, intervenciones, navegación por indicadores, paginación, CSV filtrado, recarga, menú y errores de JavaScript. Se comprobó el ancho global a 1920×1080, 1366×768, 1280×720, 768×1024, 390×844 y 360×800. Las tablas complejas y los planos admiten desplazamiento interno.
+
+Las evidencias están fuera del repositorio en `../../outputs/fase-6/antes` y `../../outputs/fase-6/despues`. Se revisaron las capturas y se corrigieron el solapamiento del menú móvil, el espacio de gráficos en escritorio y la densidad de filtros e informes. Los datos se generaron únicamente en inventario_test. El lanzador local `bash ../../outputs/abrir-fase-6.sh` usa las rutas de este equipo y LOCAL_ONLY=1. Se comprobó el arranque en frío, el acceso a http://127.0.0.1:3006/login, los 26 equipos de demostración y la parada con Ctrl+C.
+
+### Commits de implementación y pruebas
+
+- `9057c07` — API y criterios comunes de filtrado.
+- `4263628` — Navegación, panel y diseño de la aplicación.
+- `d318e2c` — Cobertura de panel, permisos, CSV y resoluciones.
+- `a4f0f6b` — Capacidad desconocida, costes y ejecución local.
+- `9bf63a8` — Ajustes visuales, validaciones y filtros.
+
+### Límites y próximo paso recomendado
+
+La paginación de las tablas es local y el servidor todavía lee el conjunto del inventario y de operaciones para el resumen. No se midió el rendimiento con un inventario masivo. La validación visual se realizó en Chrome con tamaños emulados. Quedan sin comprobar otros navegadores, lectores de pantalla y dispositivos físicos. El modo oscuro opcional se ha aplazado. La prueba de publicación en modo simulación sigue solicitando credenciales de GitHub. Se conserva el historial en una copia Git independiente. No se ha desplegado ni modificado main.
+
+Revisar el panel de demostración. La Fase 7 queda pendiente de autorización expresa.

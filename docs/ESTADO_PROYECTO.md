@@ -76,7 +76,8 @@ Playwright necesitó mover al final la prueba que agota el límite de acceso. La
 - Fase 1 — organizaciones, permisos, modelo y seguridad implementada y probada localmente.
 - Fase 2 — ubicaciones, puestos, traslados e historial implementados y probados localmente.
 - Fase 3 — comparación de aulas, perfiles y CSV implementados y probados localmente.
-- Fases posteriores — pendientes de autorización y ejecución. Incluyen mantenimiento y vencimientos, importaciones y exportaciones, dashboard, mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
+- Fase 4 — mantenimiento, licencias, certificados, garantías y costes implementados y probados localmente.
+- Fases posteriores — pendientes de autorización y ejecución. Incluyen importaciones y exportaciones, dashboard, mejoras adicionales, auditoría, documentación, despliegue autorizado y evaluación.
 
 ## Errores conocidos y límites
 
@@ -154,6 +155,39 @@ Se ejecutaron las pruebas con las dependencias fijadas del proyecto, PostgreSQL 
 
 La rama `fase-3-comparador` parte de `af9708c` e incluye las fases anteriores. GitHub solicitó credenciales de escritura en la comprobación de publicación. La copia Git de la Fase 3 incluye todo el historial y se conserva la de la Fase 2.
 
+## Fase 4 — mantenimiento, vencimientos y costes
+
+- **Mantenimiento** admite intervenciones pendientes, en curso, en espera, resueltas y canceladas. Se filtran por activo, abiertas o cerradas, técnico, prioridad y rango de fechas. Una avería recurrente significa al menos dos intervenciones de tipo Avería que no estén canceladas para el mismo activo. La ficha de inventario enlaza a su historial de reparaciones.
+- Las intervenciones que requieren dejar fuera de servicio un activo lo pasan de Activo a En mantenimiento. El sistema solo recupera el estado Activo cuando él mismo inició ese mantenimiento y ya no queda ninguna intervención abierta bloqueante. Respeta las bajas administrativas y el mantenimiento manual existente. Los cambios se registran con fecha, persona y acción.
+- **Licencias** mantiene las adquisiciones separadas del software instalado. Registra tipo, plazas adquiridas, equipos asignados, responsable y renovación. Un límite vacío significa sin límite explícito. Se impiden duplicados y exceso de plazas, y liberar una plaza conserva la asignación histórica. Archivar un equipo conserva su asignación hasta que se libere expresamente.
+- **Certificados manuales** registra metadatos asociados a servicios, dominios o activos y admite renovaciones. La pantalla de **Garantías** reutiliza la fecha de la ficha y conserva las renovaciones. El modelo carece de campos para claves privadas, contraseñas y claves completas de activación. La comprobación de certificados es manual.
+- **Avisos internos** calcula días naturales usando la fecha de Europe/Madrid. Estados: Caducado por debajo de 0, Crítico de 0 a 14, Próximo de 15 a 30, Preventivo de 31 a 90, Vigente desde 91, Sin caducidad para registros marcados y Fecha desconocida cuando no hay fecha ni marca. Hay filtros por tipo y estado y una ruta reutilizable `GET /api/operaciones/avisos`.
+- **Costes** conserva valores estimados y reales por separado, en EUR con `numeric(12,2)`. Un dato vacío permanece desconocido y 0 representa cero euros. Los totales de mantenimiento incluyen costes registrados de cualquier estado, incluso si se canceló el trabajo. Los importes sin registrar se cuentan aparte.
+- Se muestran pagos únicos y equivalentes recurrentes mensuales y anuales. Una suscripción mensual se multiplica por 12 para su equivalente anual. Un importe anual se divide entre 12 y se redondea una vez al céntimo para su equivalente mensual. Una licencia perpetua solo se contabiliza como pago único. Los equivalentes representan costes proyectados, sin funcionar como libro de pagos.
+- Para una licencia compartida se distribuye cada importe por el número de plazas asignadas en cada ubicación actual. Los céntimos sobrantes se asignan por mayor resto proporcional y luego por ID de ubicación. La suma de cada reparto equivale al coste de su licencia. Sin asignaciones se usa Sin asignar. Los equipos asignados sin ubicación tienen su propio grupo.
+- Administradores y técnicos gestionan intervenciones. La gestión de licencias, certificados, renovaciones desde estas pantallas y costes de adquisición corresponde a administradores. Se conserva la edición ordinaria de ficha autorizada por su rol. Lectores consultan los registros. Las operaciones y relaciones se filtran por organización en las consultas y las claves foráneas compuestas.
+- La migración 006 añade `intervenciones`, `licencias`, `asignaciones_licencia`, `certificados` e `historial_operaciones`, además de los indicadores y costes de adquisición en `activos`. Los datos quedan disponibles con campos separados para una futura exportación. La interfaz de esta fase está en `public/operaciones.js` y la API en `src/operations-routes.js`.
+
+### Verificación de la Fase 4
+
+Se usaron las dependencias fijadas del proyecto, PostgreSQL 16.16 temporal y Chrome local. La integración verificó cambios de estado, averías simultáneas, baja administrativa, asignaciones y liberaciones, límites, renovaciones, costes, permisos e aislamiento. Playwright verificó la persistencia tras recargar e incluyó todas las pruebas de fases anteriores.
+
+| Prueba | Resultado |
+| --- | --- |
+| `npm run test:cliente` | 9/9 aprobadas |
+| `npm run test:servidor` | 18/18 aprobadas |
+| `npm run test:integracion` | 1/1 aprobada |
+| `npm run test:e2e -- --workers=1` | 23/23 aprobadas |
+
+### Commits de implementación y pruebas
+
+- `9f05112` — Modelo relacional y auditoría.
+- `842b4a9` — API, semáforo y costes exactos.
+- `13c281b` — Pantallas de mantenimiento, licencias, vencimientos y costes.
+- `471798a` — Cobertura unitaria, integración y persistencia en navegador.
+
+La rama `fase-4-mantenimiento` parte de `ecb4f92`. La conexión a GitHub solicitó credenciales de escritura, por lo que la fase queda respaldada mediante un archivo Git con historial completo. Se conservan las copias anteriores.
+
 ## Próximo paso recomendado
 
-La Fase 4 queda pendiente de autorización. Antes de operar sobre una instalación real, sigue pendiente ensayar la migración con una copia autorizada de sus datos.
+La Fase 5 queda pendiente de autorización. Antes de operar sobre una instalación real sigue pendiente ensayar la migración con una copia autorizada de los datos.

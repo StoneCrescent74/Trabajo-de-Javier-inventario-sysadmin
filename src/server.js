@@ -6,6 +6,7 @@ const session = require('express-session');
 const connectPgSimple = require('connect-pg-simple');
 const { Pool } = require('pg');
 const config = require('./config');
+const { installLocationRoutes } = require('./locations');
 const { roles, can, validSecret } = require('./security');
 const { withOrganization, createOrganization } = require('./organization');
 
@@ -165,9 +166,9 @@ function escapeFormulaAfterWhitespace(value) {
   return typeof value === 'string' && /^\s+[=+\-@＝＋－＠]/u.test(value) ? `'${value}` : value;
 }
 const fields = ['nombre','tipo','direccion_ip','sistema_operativo','estado', ...extraFields,
-  'responsable','entorno','etiquetas','proveedor','fecha_compra','fin_garantia','notas'];
+  'responsable','entorno','etiquetas','proveedor','fecha_compra','fin_garantia','notas','codigo_inventario'];
 function publicFields(prefix = '') {
-  return ['id', ...fields, 'creado_en','modificado_en','verificado_en','version']
+  return ['id', ...fields, 'creado_en','modificado_en','verificado_en','version','ubicacion_id','puesto','anfitrion_id']
     .map(key => key === 'direccion_ip' ? `host(${prefix}direccion_ip) AS direccion_ip` :
       ['fecha_compra','fin_garantia'].includes(key) ? `${prefix}${key}::text AS ${key}` : prefix + key).join(', ');
 }
@@ -246,7 +247,7 @@ app.put('/api/activos/:id', ...permission('editar'), async (req, res) => {
 app.get('/api/activos/:id/historial', ...permission('consultar'), async (req, res) => {
   const id = parseAssetId(req.params.id);
   if (!id) return res.sendStatus(400);
-  const result = await pool.query(`SELECT h.fecha,h.antes,h.despues,h.autor_id,h.accion
+  const result = await pool.query(`SELECT h.fecha,h.antes,h.despues,h.autor_id,h.accion,h.traslado
     FROM historial h JOIN activos a ON a.id=h.activo_id
     WHERE a.id=$1 AND a.organizacion_id=$2 ORDER BY h.id DESC`, [id,req.member.organizacion_id]);
   res.json(result.rows);
@@ -335,6 +336,8 @@ app.patch('/api/organizacion', ...permission('administrar'), async (req, res) =>
   res.sendStatus(204);
 });
 
+installLocationRoutes(app, pool, permission);
+
 app.get('/inventario', requireAuthentication, (request, response) => {
   response.sendFile(path.join(__dirname, 'views', 'inventario.html'));
 });
@@ -353,6 +356,10 @@ app.post('/logout', (request, response, next) => {
 
 app.use((error, request, response, next) => {
   if (error.status) return response.status(error.status).json({ error: error.message });
+  if (error.constraint === 'puesto_exclusivo') return response.status(409).json({ error: 'El puesto ya está ocupado.' });
+  if (['23503','23514'].includes(error.code)) return response.status(409).json({ error: 'Ubicación, puesto o anfitrión incompatible con la asignación.' });
+  if (error.code === '23505' && error.constraint !== 'usuarios_email_key')
+    return response.status(409).json({ error: 'Ya existe una ubicación o un código de inventario igual.' });
   if (error.code === '23505') return response.status(409).json({ error: 'El usuario ya existe.' });
   console.error(error.code || error.name);
   if (response.headersSent) return next(error);

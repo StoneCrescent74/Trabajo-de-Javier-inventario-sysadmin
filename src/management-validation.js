@@ -1,4 +1,4 @@
-const textFields = ['responsable','etiquetas','proveedor','notas'];
+const textFields = ['responsable','etiquetas','proveedor','notas','codigo_inventario'];
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
   const date = new Date(value + 'T00:00:00Z');

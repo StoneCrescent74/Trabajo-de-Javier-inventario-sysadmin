@@ -84,7 +84,7 @@ function renderAssets(assets) {
     );
     if (currentUser?.rol !== 'Lector') actions.append(createActionButton('Verificar', 'verify'), createActionButton('Editar', 'edit'));
     actions.append(createActionButton('Historial', 'history'), createActionButton('Reparaciones', 'maintenance'));
-    if (currentUser?.rol === 'Administrador') actions.append(createActionButton('Eliminar', 'delete', 'delete-button'));
+    if (currentUser?.rol === 'Administrador') actions.append(createActionButton('Archivar', 'delete', 'delete-button'));
     row.append(actions);
     assetRows.append(row);
   }
@@ -200,7 +200,7 @@ assetRows.addEventListener('click', async (event) => {
       const response = await fetch(`/api/activos/${assetId}`, { method: 'DELETE' });
       if (!response.ok) {
         const result = await response.json();
-        throw new Error(result.error || 'No se pudo eliminar el equipo.');
+        throw new Error(result.error || 'no se pudo archivar el equipo.');
       }
       if (String(editingAssetId) === assetId) resetAssetForm();
       await loadAssets();
@@ -333,3 +333,30 @@ document.querySelector("#clear-location").onclick = () => {
   loadPlaces();
   assetForm.elements.namedItem("pais").focus();
 };
+
+// Cross-field errors are recoverable without losing a draft.
+function validateDraft() {
+  const f=assetForm.elements;
+  const purchased=f.fecha_compra.value;
+  const total=f.almacenamiento_total_gb.value;
+  const errors=[
+    [f.fin_garantia,purchased && f.fin_garantia.value && f.fin_garantia.value<purchased,'La garantía debe finalizar en la fecha de compra o después.'],
+    [f.almacenamiento_libre_gb,total!=='' && Number(f.almacenamiento_libre_gb.value)>Number(total),'El espacio libre supera la capacidad total.'],
+    [f.software,f.software.value.trim() && !f.software.value.trim().split('\n').every(line=>/^[^|]+\|[^|]+$/.test(line)),'Usa una línea por programa con el formato Firefox | 128.'],
+  ];
+  for(const [field,invalid,message] of errors){
+    const id='error-'+field.name;
+    let hint=document.getElementById(id);
+    if(!hint) {
+      hint=document.createElement('small');
+      hint.className='negative';
+      hint.id=id;
+      field.after(hint);
+      field.setAttribute('aria-describedby',id);
+    }
+    field.setCustomValidity(invalid?message:'');
+    hint.textContent=field.validationMessage;
+  }
+}
+assetForm.addEventListener('input',validateDraft);
+assetForm.addEventListener('reset',()=>queueMicrotask(validateDraft));

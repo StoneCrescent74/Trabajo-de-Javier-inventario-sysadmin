@@ -92,7 +92,7 @@ test('elimina un equipo', async ({ page }) => {
   const row = await createAsset(page, assetName, '192.0.2.10');
 
   page.once('dialog', (dialog) => dialog.accept());
-  await row.getByRole('button', { name: 'Eliminar' }).click();
+  await row.getByRole('button', { name: 'Archivar' }).click();
   await expect(page.locator('#asset-rows tr').filter({ hasText: assetName })).toHaveCount(0);
 });
 
@@ -329,7 +329,7 @@ test('importación, verificación, preparación y recuperación', async ({page})
   await expect(row).toContainText('Sin verificar');
   await expect(page.locator('#results')).toContainText('No cumple');
   await page.locator('.tabs a[href="#equipos"]').click();
-  await row.getByText('Eliminar').click();
+  await row.getByText('Archivar').click();
   await expect(row).toHaveCount(0);
   await page.locator('.tabs a[href="#archivo"]').click();
   await page.getByText('Restaurar',{exact:true}).click();

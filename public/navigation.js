@@ -2,8 +2,13 @@ const mobile=matchMedia('(max-width: 960px)');
 const sidebar=byId('sidebar');
 const menu=byId('menu');
 const main=document.querySelector('main');
+const header=document.querySelector('.top');
+new ResizeObserver(()=>sidebar.style.setProperty('--header-height',header.offsetHeight+'px')).observe(header);
+const advanced=byId('advanced');
+advanced.onclick=()=>advanced.setAttribute('aria-expanded',String(advanced.getAttribute('aria-expanded')!=='true'));
 function setMenu(open) {
   sidebar.hidden=!open;
+  launcher.inert=mobile.matches && open;
   menu.setAttribute('aria-expanded',String(open));
   document.body.classList.toggle('expanded',open);
   main.inert=mobile.matches && open;
@@ -20,11 +25,12 @@ document.addEventListener('keydown',e=>{
 setMenu(!mobile.matches);
 function saveFilters(){
   const fields={...inventoryFilters(),estado:statusFilter.value,revision:byId('revision').value};
-  const query=new URLSearchParams(Object.entries(fields).filter(([,v])=>v && v!=='Todos'));
+  const query=new URLSearchParams(Object.entries(fields).filter(([k,v])=>v && !(k==='estado' && v==='Todos')));
   history.replaceState(null,'','#equipos'+(query.size?'?'+query:''));
 }
 function applyFilters(params) {
   for(const input of search.querySelectorAll('input')) input.value=params[input.name]||'';
+  advanced.setAttribute('aria-expanded',String([...search.querySelectorAll('input')].slice(2).some(input=>input.value)));
   statusFilter.value=params.estado||'Todos';
   if(!statusFilter.value) statusFilter.value='Todos';
   byId('revision').value=params.revision||'';
@@ -55,14 +61,20 @@ async function showSection(route,push=true) {
       document.title=link.textContent+' | Inventario SysAdmin';
     } else link.removeAttribute('aria-current');
   }
+  if(byId('history').open) byId('history').close();
+  if(opsDialog.open) opsDialog.close();
   if(push) main.focus({preventScroll:true});
-  window.scrollTo(0,0);
-  if(id==='panel') return loadDashboard();
+  if(push) window.scrollTo(0,0);
+  if(id==='panel') {
+    if(version>1) loadAssets();
+    return loadDashboard();
+  }
   if(id==='archivo') loadArchive();
   if(id==='administracion') loadMembers().catch(()=>adminFeedback.textContent='No se pudieron cargar los usuarios.');
-  if(id==='ficha') byId('import').open=key==='importar';
+  if(id==='ficha') byId('import').open=key==='importar' || !importReview.hidden;
   if(id==='equipos') {
     applyFilters(params);
+    byId('reports').open=key==='informes';
     if(key==='informes') byId('specialized-report').focus();
     if(params.id && inventory.some(a=>a.id===Number(params.id))) detail(params.id);
   }
@@ -99,3 +111,15 @@ userReady.then(async()=>{
   byId('startup').hidden=true;
   showSection(location.hash.slice(1),false);
 }).catch(()=>byId('startup').textContent='No se pudo iniciar el inventario. Recarga la página.');
+
+// Serialise submissions of the existing asynchronous form handlers.
+for(const form of [memberForm,orgForm,locationEditor,moveForm]){
+  const submit=form.onsubmit;
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(form.hasAttribute('aria-busy')) return;
+    form.setAttribute('aria-busy','true');
+    try { await submit(event); }
+    finally { form.removeAttribute('aria-busy'); }
+  };
+}

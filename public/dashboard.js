@@ -93,7 +93,8 @@ function renderDashboard(d) {
   if(!d.events.length) recent.append(element('p','Sin actividad registrada.'));
   for(const e of d.events) {
     const action=Object.hasOwn(actions,e.accion)?actions[e.accion]:e.accion||'Cambio';
-    const link=routeLink(action+' · '+(e.nombre||e.entidad),e.equipo?'equipos':e.entidad==='intervenciones'?'operaciones':e.entidad,e.equipo?{id:e.equipo}:{},'line');
+    const entity={equipos:'Equipo',intervenciones:'Intervención',licencias:'Licencia',certificados:'Certificado'}[e.entidad];
+    const link=routeLink(entity+' · '+action+' · '+(e.nombre||e.entidad),e.equipo?'equipos':e.entidad==='intervenciones'?'operaciones':e.entidad,e.equipo?{id:e.equipo}:{},'line');
     link.append(element('small',e.fecha?new Date(e.fecha).toLocaleString('es-ES',{timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Sin fecha'));
     recent.append(link);
   }

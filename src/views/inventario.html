@@ -161,7 +161,7 @@
           <button type="button" data-view="costes">Costes</button>
         </div>
         <p id="operations-feedback" role="status"></p>
-        <div id="operations-filters" class="details-grid"></div>
+        <div id="operations-filters"></div>
         <div id="operations-results"></div>
         <dialog id="operations-dialog" aria-labelledby="operations-dialog-title">
           <h3 id="operations-dialog-title"></h3>
@@ -204,21 +204,7 @@
           <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
           <button id="export-filtered" type="button">Exportar resultados filtrados</button>
         </div>
-        <p id="applied"></p><div class="details-grid" id="search">
-          <label>Nombre o IP<input name="identity"></label>
-          <label>Filtrar por lugar<input name="location"></label>
-          <label>Hardware o serie<input name="hardware"></label>
-          <label>SO<input name="os"></label>
-          <label>RAM mínima (GB)<input name="ram" type="number" min="1"></label>
-          <label>Almacenamiento<input name="storage"></label>
-          <label>Número de serie<input name="serial"></label>
-          <label>Código de inventario<input name="code"></label>
-          <label>Programa o versión<input name="software"></label>
-        </div>
-        <div class="toolbar">
-          <label>Revisión a 90 días <select id="revision"><option value="">Todas</option><option>Pendientes</option><option>Sin verificar</option><option>Revisar</option><option>Vigente</option></select></label>
-          <button id="clear" class="secondary-button">Limpiar filtros</button><span id="matches" role="status"></span>
-        </div>
+        <details id="reports"><summary>Informes especializados y formato CSV</summary>
         <div class="toolbar">
           <label>Informe CSV especializado <select id="specialized-report">
             <option value="hardware">Inventario de hardware</option>
@@ -235,11 +221,23 @@
           <button id="export-specialized" type="button">Descargar informe</button>
         </div>
         <small>«Descargar CSV» incluye el inventario completo sin archivar. Los CSV usan UTF-8 y separador de punto y coma.</small>
-        <details>
-          <summary>Distribución y comparación por ubicación</summary>
-          <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
-          <div id="rooms"></div>
         </details>
+        <p id="applied"></p><button id="advanced" aria-controls="search" aria-expanded="false">Filtros técnicos</button>
+        <div class="details-grid" id="search">
+          <label>Nombre o IP<input name="identity"></label>
+          <label>Filtrar por lugar<input name="location"></label>
+          <label>Hardware o serie<input name="hardware"></label>
+          <label>SO<input name="os"></label>
+          <label>RAM mínima (GB)<input name="ram" type="number" min="1"></label>
+          <label>Almacenamiento<input name="storage"></label>
+          <label>Número de serie<input name="serial"></label>
+          <label>Código de inventario<input name="code"></label>
+          <label>Programa o versión<input name="software"></label>
+        </div>
+        <div class="toolbar">
+          <label>Revisión a 90 días <select id="revision"><option value="">Todas</option><option>Pendientes</option><option>Sin verificar</option><option>Revisar</option><option>Vigente</option></select></label>
+          <button id="clear" class="secondary-button">Limpiar filtros</button><span id="matches" role="status"></span>
+        </div>
         <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
         <div class="table-scroll">
           <table>
@@ -259,6 +257,11 @@
             </tbody>
           </table>
         </div>
+        <details>
+          <summary>Distribución y comparación por ubicación</summary>
+          <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
+          <div id="rooms"></div>
+        </details>
       </section>
       <section hidden id="ficha" class="inventory-tools" aria-labelledby="asset-form-title">
         <h2 id="asset-form-title">Ficha de equipo</h2>
@@ -328,7 +331,7 @@
             <label>Modelo<input name="modelo" maxlength="120"></label>
             <label>Número de serie<input name="serie" maxlength="120"></label>
             <label>Procesador<input name="procesador" maxlength="120"></label>
-            <label>RAM (GB)<input name="ram_gb" maxlength="120"></label>
+            <label>RAM (GB)<input name="ram_gb" inputmode="numeric" pattern="[1-9][0-9]{0,6}" title="Usa una cantidad entera positiva de hasta siete cifras"></label>
             <label>GPU<input name="gpu" maxlength="120"></label>
             <label>Descripción de almacenamiento<input name="almacenamiento" maxlength="120"></label>
             <label>Capacidad total de almacenamiento (GB)<input name="almacenamiento_total_gb" type="number" min="0" max="999999999"></label>

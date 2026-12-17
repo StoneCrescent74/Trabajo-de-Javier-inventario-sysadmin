@@ -1,11 +1,6 @@
 const { defineConfig } = require('@playwright/test');
-const config = require('./src/config');
-
-const testDatabaseUrl = process.env.TEST_DATABASE_URL || (() => {
-  const url = new URL(config.DATABASE_URL);
-  url.pathname = '/inventario_test';
-  return url.toString();
-})();
+const { getDatabaseUrls } = require('./src/test-db-init');
+const { testUrl: testDatabaseUrl } = getDatabaseUrls();
 
 module.exports = defineConfig({
   testDir: './tests/e2e',
@@ -14,6 +9,7 @@ module.exports = defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:3001',
     browserName: 'chromium',
+    ...(process.env.PLAYWRIGHT_CHROME_PATH ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } } : {}),
     trace: 'retain-on-failure',
   },
   webServer: {
@@ -25,7 +21,7 @@ module.exports = defineConfig({
       DATABASE_URL: testDatabaseUrl,
       NODE_ENV: 'test',
       PORT: '3001',
-      SESSION_SECRET: 'playwright-test-session-secret',
+      SESSION_SECRET: 'test-only-session-key-for-playwright-1234567890',
     },
   },
 });

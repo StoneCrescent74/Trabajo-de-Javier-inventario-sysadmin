@@ -9,10 +9,19 @@ function getDatabaseUrls() {
   }
 
   const source = new URL(sourceUrl);
+  const local = ['localhost', '127.0.0.1', '[::1]'];
+  if (config.NODE_ENV === 'production' || !['postgres:', 'postgresql:'].includes(source.protocol)
+      || !local.includes(source.hostname) || source.search || source.hash) {
+    throw new Error('Las pruebas requieren PostgreSQL local sin parámetros y entorno no productivo.');
+  }
   const testUrl = process.env.TEST_DATABASE_URL
     ? new URL(process.env.TEST_DATABASE_URL)
     : new URL(sourceUrl);
   if (!process.env.TEST_DATABASE_URL) testUrl.pathname = '/inventario_test';
+  if (!['postgres:', 'postgresql:'].includes(testUrl.protocol) || testUrl.search || testUrl.hash
+      || testUrl.protocol !== source.protocol || !local.includes(testUrl.hostname)) {
+    throw new Error('La base de pruebas debe ser PostgreSQL local sin parámetros.');
+  }
   const sourceDatabase = decodeURIComponent(source.pathname.slice(1));
   const testDatabase = decodeURIComponent(testUrl.pathname.slice(1));
 
@@ -63,7 +72,8 @@ async function main() {
   await initializeDatabase(testUrl);
 }
 
-main().catch((error) => {
+if (require.main === module) main().catch((error) => {
   console.error('No se pudo preparar inventario_test:', error.message);
   process.exitCode = 1;
 });
+module.exports = { getDatabaseUrls };

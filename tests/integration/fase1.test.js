@@ -83,6 +83,15 @@ test('migración y permisos de organización', async t => {
   assert.equal((await request('/api/auditoria','GET',null,technician)).status,403);
   assert.equal((await (await request('/api/activos','GET',null,reader)).json()).length,2);
   assert.equal((await (await request('/api/activos','GET',null,adminB)).json()).length,0);
+  for(const member of [adminA,technician,reader]) {
+    const panel=await (await request('/api/panel','GET',null,member)).json();
+    assert.equal(panel.total,2);
+    assert.ok(panel.events.length>=2);
+    assert.ok(panel.events.every(e=>e.entidad==='equipos' && !e.autor && !e.antes && !e.despues));
+  }
+  const emptyPanel=await (await request('/api/panel','GET',null,adminB)).json();
+  assert.equal(emptyPanel.total,0);
+  assert.deepEqual(emptyPanel.events,[]);
   assert.equal((await request('/api/activos','POST',asset,reader)).status,403);
   assert.equal((await request('/api/activos/'+row.id,'DELETE',null,reader)).status,403);
   assert.equal((await request('/api/activos/'+row.id,'PUT',{...asset,version:row.version},adminB)).status,404);

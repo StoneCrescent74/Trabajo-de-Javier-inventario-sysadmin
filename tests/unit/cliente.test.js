@@ -69,3 +69,10 @@ it('filtra por RAM mínima, almacenamiento, serie y código de inventario', () =
   const other = { ...expected, almacenamiento:'HDD' };
   expect(filterAssets([unknown,expected,other],'Todos',{ram:'16',storage:'ssd',serial:'ab09',code:'pc09'})).toEqual([expected]);
 });
+
+it('separa categorías exactas del panel y conserva los filtros combinados',()=>{
+  const rows=[{espacio:'Aula 1',ram_gb:8},{espacio:'Aula 10',ram_gb:16},{espacio:'Aula 1',ram_gb:32}];
+  expect(filterAssets(rows,'Todos',{grupo:'lugar',valor:'Aula 1',ram:16})).toEqual([rows[2]]);
+  expect(filterAssets(rows,'Todos',{grupo:'memoria',valor:'8 GB'})).toEqual([rows[0]]);
+  expect(filterAssets(rows,'Todos',{grupo:'__proto__'})).toEqual([]);
+});

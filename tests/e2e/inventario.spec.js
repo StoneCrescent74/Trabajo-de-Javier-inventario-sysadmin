@@ -566,6 +566,113 @@ test('revisa una mejora de hardware y descarga solo el aula filtrada', async ({p
     'RAM (GB)':'16','Capacidad total (GB)':'512','Aula o sala':'Aula Ñ',Responsable:'Álvaro'})]);
 });
 
+test('panel vacío y accesos rápidos limitados por rol',async({page,baseURL})=>{
+  await registerAndLogin(page,uniqueEmail('roles'));
+  await expect(page.locator('#dashboard')).toContainText('Sin equipos en el inventario');
+  await page.locator('#quick-links a[href="#ficha"]').click();
+  await expect(page.locator('#asset-form')).toBeVisible();
+  await createAsset(page,'PC de soporte','192.0.2.11');
+  for(const rol of ['Tecnico','Lector']) {
+    const email=uniqueEmail(rol);
+    if(rol==='Tecnico'){
+      for(const [role,mail] of [['Tecnico',email],['Lector','lector-'+email]]) {
+        const response=await page.request.post('/api/usuarios',{headers:{Origin:baseURL},data:{email:mail,password,rol:role}});
+        expect(response.status()).toBe(201);
+      }
+      await page.getByRole('button',{name:'Cerrar sesión'}).click();
+      await login(page,email);
+    }
+    await expect(page.locator('#identity')).toContainText(rol);
+    await expect(page.locator('.metrics strong').first()).toHaveText('1');
+    await expect(page.locator('#quick-links a[href="#ficha"]')).toHaveCount(rol==='Lector'?0:1);
+    await expect(page.locator('#sidebar [data-admin]:visible')).toHaveCount(0);
+    if(rol==='Tecnico'){
+      await page.locator('#quick-links a[href*="nueva"]').click();
+      await expect(page.locator('#operations-dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button',{name:'Cerrar sesión'}).click();
+      await login(page,'lector-'+email);
+    } else {
+      await page.goto('/inventario#importar');
+      await expect(page.locator('#panel')).toBeVisible();
+      await expect(page.locator('#quick-links a')).toHaveCount(1);
+    }
+  }
+});
+
+test('panel, filtros exactos, ficha y CSV coinciden con más de una página',async({page,baseURL})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await registerAndLogin(page,uniqueEmail('metricas'));
+  const post=async(path,data)=>{
+    const response=await page.request.post('/api/'+path,{headers:{Origin:baseURL},data});
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  };
+  for(let i=0;i<15;i++){
+    const a=await post('activos',{nombre:'Nodo-'+i,tipo:'PC',estado:'Activo',sistema_operativo:'Linux',espacio:i<14?'Red':'Red 2'});
+    if(!i) await post('operaciones/intervenciones',{titulo:'Reparación',activo_id:a.id,estado:'Pendiente',
+      clase:'Avería',prioridad:'Urgente',fecha:'2026-01-02',fuera_servicio:true,coste_real:'10.01'});
+  }
+  await post('operaciones/certificados',{nombre:'VPN',dominio:'vpn.example.test',vencimiento:'2000-01-01'});
+  await page.reload();
+  await expect(page.locator('.metrics strong')).toHaveText(['15','14','1','0','15','1']);
+  await page.locator('.metrics a').nth(2).click();
+  await expect(page.locator('#matches')).toHaveText('1 de 15');
+  await page.goBack();
+  await page.locator('.chart a').filter({has:page.getByText('Red',{exact:true})}).click();
+  await expect(page.locator('#matches')).toHaveText('14 de 15');
+  await expect(page.locator('#asset-rows tr:visible')).toHaveCount(12);
+  await page.locator('#equipos .pager').getByText('Siguiente').click();
+  await page.locator('#asset-rows tr:visible [data-action=detail]').first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#asset-rows tr:visible')).toHaveCount(2);
+  const download=page.waitForEvent('download');
+  await page.click('#export-filtered');
+  expect(parseCSV(await readFile(await (await download).path(),'utf8'))).toHaveLength(14);
+  await page.fill('#search [name=identity]','Nodo-13');
+  await page.reload();
+  await expect(page.locator('#matches')).toHaveText('1 de 15');
+  await page.locator('.tabs a[href="#panel"]').click();
+  await page.locator('#dashboard a').filter({hasText:'Urgentes abiertas'}).click();
+  await expect(page.locator('#operations-results')).toContainText('Reparación');
+  await expect(page.locator('#operations-filters [name=prioridad]')).toHaveValue('Urgente');
+  await page.goBack();
+  await page.locator('[aria-label="Certificado · Caducado · 1"]').click();
+  await expect(page.locator('#operations-results tbody tr')).toHaveCount(1);
+  await expect(page.locator('#operations-results')).toContainText('VPN');
+  expect(errors).toEqual([]);
+});
+
+test('navegación por teclado y menú adaptable en seis resoluciones',async({page})=>{
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await registerAndLogin(page,uniqueEmail('responsive'));
+  await createAsset(page,'PC-móvil','192.0.2.39');
+  for(const [width,height] of [[1920,1080],[1366,768],[1280,720],[768,1024],[390,844],[360,800]]){
+    await page.setViewportSize({width,height});
+    const menu=page.locator('#menu');
+    const nav=page.locator('#sidebar');
+    if(width<=960){
+      await menu.click();
+      await expect(nav).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(nav).toBeHidden();
+    }
+    for(const id of ['panel','equipos','ficha','ubicaciones','operaciones','informe','administracion']){
+      if(width<=960) await menu.click();
+      await nav.locator('a[href="#'+id+'"]').click();
+      await expect(page.locator('#'+id)).toBeVisible();
+      if(width<=960) await expect(nav).toBeHidden();
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth),{message:id+' '+width}).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.fill('#global input','móvil');
+  await page.press('#global input','Enter');
+  await expect(page.locator('#matches')).toHaveText('1 de 1');
+  expect(errors).toEqual([]);
+});
+
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {
   const post=origin=>page.request.post('/login',{headers:{Origin:origin},form:{email:'nobody@example.test',password:'incorrecta'},maxRedirects:0});
   expect((await post('https://otro.example')).status()).toBe(403);

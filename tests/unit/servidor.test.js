@@ -222,3 +222,13 @@ describe('importación técnica y formato de informes', () => {
       exportsReport.inventoryRows('inventario',rows,{})[0]]);
   });
 });
+
+import panel from '../../src/dashboard.js';
+it('agrega verificaciones vencidas, plazas limitadas y prioridades abiertas',()=>{
+  const data=panel.summarize([{estado:'Activo',verificado_en:'2001-01-01'}, {estado:'Baja'}],{
+    licencias:[{disponibles:null,asignadas:2},{disponibles:3,asignadas:1}],
+    intervenciones:[{estado:'Resuelta',prioridad:'Alta'},{estado:'En espera',prioridad:'Urgente'}],
+    avisos:[{tipo:'Licencia',estado:'Crítico'}]});
+  expect(data).toMatchObject({total:2,active:1,pending:2,expired:1,open:1,urgent:1,high:0,
+    assigned:3,available:3,notices:{Licencia:{'Crítico':1}}});
+});

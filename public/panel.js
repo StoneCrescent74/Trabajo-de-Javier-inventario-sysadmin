@@ -73,7 +73,10 @@ function detail(id) {
   dialog.querySelector('h2').textContent = a.nombre + ' · #' + id;
   dialog.querySelector('pre').textContent = [
     a.tipo + ' · ' + a.estado, roomName(a), a.direccion_ip || 'IP sin asignar', a.sistema_operativo,
-    hardware(a), 'Serie · ' + (a.serie || '—'), a.software || 'Software sin registrar',
+    hardware(a), 'Capacidad total · ' + (a.almacenamiento_total_gb ?? 'Sin registrar') + ' GB',
+    'Espacio libre · ' + (a.almacenamiento_libre_gb ?? 'Sin registrar') + ' GB',
+    'Tipo de almacenamiento · ' + (a.almacenamiento_tipo ?? 'Sin registrar'),
+    'Virtualización · ' + (a.virtualizacion ?? 'Sin registrar'), 'Serie · ' + (a.serie || '—'), a.software || 'Software sin registrar',
     'Alta · ' + date(a.creado_en), 'Última modificación · ' + date(a.modificado_en),
     'Verificación · ' + date(a.verificado_en) + ' · ' + revision(a),
   ].join('\n\n');

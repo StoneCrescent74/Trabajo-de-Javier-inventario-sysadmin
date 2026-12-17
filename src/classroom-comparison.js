@@ -56,10 +56,10 @@ function evaluateSeat(asset, room, requirements, now) {
     };
     minimum(asset.ram_gb,requirements.ram,'RAM','RAM');
     minimum(asset.almacenamiento_total_gb,requirements.total,'Capacidad total','Almacenamiento');
-    minimum(asset.almacenamiento_libre_gb,requirements.libre,'Espacio libre','Almacenamiento');
+    minimum(asset.almacenamiento_libre_gb,requirements.libre,'Espacio libre','Liberar espacio');
     if (requirements.tipo) {
       if (!asset.almacenamiento_tipo) pendientes.push('Tipo de almacenamiento sin registrar');
-      else if (requirements.tipo !== asset.almacenamiento_tipo) modification('Almacenamiento','Tipo de almacenamiento: ' + asset.almacenamiento_tipo);
+      else if (requirements.tipo !== asset.almacenamiento_tipo) modification('Tipo de almacenamiento','Tipo de almacenamiento: ' + asset.almacenamiento_tipo);
     }
     if (requirements.virtualizacion) {
       if (!asset.virtualizacion || asset.virtualizacion === 'desconocida') pendientes.push('Virtualización desconocida');
@@ -75,12 +75,12 @@ function evaluateSeat(asset, room, requirements, now) {
         continue;
       }
       const versions = installed.filter(([name]) => name.toLowerCase() === nombre.toLowerCase()).map(([,version]) => version);
-      if (!versions.length) modification('Software','Programa no registrado: ' + nombre);
+      if (!versions.length) modification('Instalación','Programa no registrado: ' + nombre);
       else if (minima) {
         const comparisons = versions.map(version => compareVersions(version,minima));
         if (comparisons.some(result => result !== null && result >= 0)) continue;
         if (comparisons.includes(null)) pendientes.push('Versión no comparable: ' + nombre + ' (' + versions.join(', ') + ')');
-        else modification('Software',nombre + ' requiere versión ' + minima + ' o posterior');
+        else modification('Actualización',nombre + ' requiere versión ' + minima + ' o posterior');
       }
     }
   }
@@ -102,7 +102,8 @@ function compareClassrooms(rooms, requirements, now = Date.now()) {
       porcentaje:disponibles === null ? null : Math.round(1000 * Math.min(disponibles,requirements.puestos) / requirements.puestos) / 10,
       pendientes:equipos.filter(item => item.pendientes.length > 0).length,
       modificaciones:candidates.filter(item => item.intervenciones.length > 0).length,
-      ram:category('RAM'),almacenamiento:category('Almacenamiento'),software:category('Software'),
+      ram:category('RAM'),almacenamiento:category('Almacenamiento'),software:category('Instalación'),
+      actualizar:category('Actualización'), liberar:category('Liberar espacio'), cambiarTipo:category('Tipo de almacenamiento'),
     };
   });
   return results.sort((a,b) =>
@@ -118,12 +119,12 @@ function comparisonCSV(requirements, results, date) {
   const rows = [['Evaluado UTC','Puestos solicitados','RAM mínima GB','Capacidad total mínima GB','Espacio libre mínimo GB',
     'Tipo de almacenamiento','Virtualización','Vigencia en días','Programas','Registro','ID aula','Aula','Capacidad física',
     'Puestos compatibles y disponibles','Puestos que faltan','Cumplimiento % (denominador: puestos solicitados; máximo 100%)',
-    'Equipos pendientes','Equipos con modificaciones','RAM','Almacenamiento','Software','ID equipo','Código inventario',
+    'Equipos pendientes','Equipos con modificaciones','Ampliación RAM','Ampliación almacenamiento','Instalación software','Actualización software','Liberar espacio','Cambiar tipo','ID equipo','Código inventario',
     'Equipo','Puesto','Estado operativo','Resultado','Motivos','Pendientes de verificar','Cambios a evaluar']];
   if (!results.length) rows.push([...criteria,'Sin ubicaciones']);
   for (const room of results) {
     const metrics = [room.id,room.nombre,room.capacidad ?? 'Desconocida',room.disponibles,room.faltan,room.porcentaje,
-      room.pendientes,room.modificaciones,room.ram,room.almacenamiento,room.software];
+      room.pendientes,room.modificaciones,room.ram,room.almacenamiento,room.software,room.actualizar,room.liberar,room.cambiarTipo];
     rows.push([...criteria,'Resumen',...metrics]);
     for (const item of room.equipos) rows.push([...criteria,'Equipo',...metrics,item.id,item.codigo,item.nombre,item.puesto,item.estado,
       item.compatible ? 'Compatible' : item.motivos.length ? 'No disponible o incompatible' : 'Pendiente',

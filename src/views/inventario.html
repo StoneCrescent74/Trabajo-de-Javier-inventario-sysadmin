@@ -14,6 +14,7 @@
     <script defer src="/panel.js"></script>
     <script defer src="/administracion.js"></script>
     <script defer src="/ubicaciones.js"></script>
+    <script defer src="/comparacion.js"></script>
   </head>
   <body>
     <main class="inventory-main">
@@ -28,6 +29,47 @@
       <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#ubicaciones">Ubicaciones</a><a href="#archivo">Archivo</a><a href="#administracion" hidden>Administración</a></nav>
       <div id="metrics"></div>
       <section hidden id="informe">
+        <h2>Comparar aulas</h2>
+        <div class="toolbar">
+          <label>Perfil guardado <select id="comparison-profiles"><option value="">Sin perfil</option></select></label>
+          <button type="button" id="comparison-demo">Cargar caso ASIR</button>
+        </div>
+        <form id="comparison-form">
+          <div class="details-grid">
+            <label>Puestos solicitados<input type="number" name="puestos" min="1" max="900" required></label>
+            <label>RAM mínima (GB)<input type="number" name="ram" min="0" max="999999999"></label>
+            <label>Capacidad total mínima (GB)<input type="number" name="total" min="0" max="999999999"></label>
+            <label>Espacio libre mínimo (GB)<input type="number" name="libre" min="0" max="999999999"></label>
+            <label>Tipo de almacenamiento<select name="tipo"><option value="">Cualquiera</option><option>HDD</option><option>SSD SATA</option><option>SSD NVMe</option><option>Otro</option></select></label>
+            <label>Virtualización<select name="virtualizacion"><option value="">Sin requisito</option><option value="compatible">Compatible</option><option value="habilitada">Habilitada</option></select></label>
+            <label>Vigencia de verificación (días)<input type="number" name="dias" min="1" max="3650" value="90" required></label>
+            <label>Programas y versiones mínimas (opcional)
+              <textarea name="programas" maxlength="4500" placeholder="VirtualBox&#10;LibreOffice | 7.10"></textarea>
+            </label>
+          </div>
+          <small>Escribe un programa por línea. Para exigir una versión mínima, añade « | » y una versión numérica.</small>
+          <div class="toolbar">
+            <button type="submit">Comparar aulas</button>
+            <button type="button" id="comparison-clear">Limpiar requisitos</button>
+            <button type="button" id="comparison-export" disabled>Descargar comparación CSV</button>
+          </div>
+        </form>
+        <div id="comparison-save" class="toolbar" hidden>
+          <label>Nombre del perfil <input id="comparison-name" maxlength="100"></label>
+          <button type="button" id="comparison-create">Guardar perfil nuevo</button>
+          <button type="button" id="comparison-update" disabled>Actualizar perfil</button>
+        </div>
+        <p id="comparison-feedback" role="status"></p>
+        <p>El porcentaje divide los puestos compatibles y disponibles entre los solicitados, con un máximo del 100 %. Se ordena por capacidad conocida, menos puestos faltantes, menos equipos con cambios, menos pendientes y más puestos compatibles.</p>
+        <p id="comparison-summary" aria-live="polite"></p>
+        <div id="comparison-table" class="table-scroll" hidden>
+          <table>
+            <thead><tr><th>Aula</th><th>Capacidad</th><th>Solicitados</th><th>Compatibles y disponibles</th><th>Faltan</th><th>Cumplimiento</th><th>Pendientes</th><th>Equipos con cambios</th></tr></thead>
+            <tbody id="comparison-results"></tbody>
+          </table>
+        </div>
+        <hr>
+
         <h2>Preparación por aula o ubicación</h2>
         <p>Evalúa todo el destino, independientemente de los filtros. Solo los equipos activos con verificación vigente y requisitos acreditados pueden cumplir.</p>
         <form id="criteria" class="details-grid">
@@ -133,7 +175,6 @@
           <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
           <div id="rooms"></div>
         </details>
-        <dialog id="history" aria-label="Detalle del equipo"><form method="dialog"><button>Cerrar</button></form><h2></h2><pre></pre></dialog>
         <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
         <div class="table-scroll">
           <table>
@@ -207,7 +248,11 @@
             <label>Procesador<input name="procesador" maxlength="120"></label>
             <label>RAM (GB)<input name="ram_gb" maxlength="120"></label>
             <label>GPU<input name="gpu" maxlength="120"></label>
-            <label>Almacenamiento<input name="almacenamiento" maxlength="120"></label>
+            <label>Descripción de almacenamiento<input name="almacenamiento" maxlength="120"></label>
+            <label>Capacidad total de almacenamiento (GB)<input name="almacenamiento_total_gb" type="number" min="0" max="999999999"></label>
+            <label>Espacio libre de almacenamiento (GB)<input name="almacenamiento_libre_gb" type="number" min="0" max="999999999"></label>
+            <label>Tipo de almacenamiento<select name="almacenamiento_tipo"><option value="">Sin registrar</option><option>HDD</option><option>SSD SATA</option><option>SSD NVMe</option><option>Otro</option></select></label>
+            <label>Virtualización<select name="virtualizacion"><option value="">Sin registrar</option><option value="compatible">Compatible, habilitación sin verificar</option><option value="habilitada">Habilitada</option><option value="deshabilitada">Deshabilitada</option><option value="desconocida">Desconocida</option></select></label>
             <label>Software · un programa | versión por línea
               <textarea name="software" maxlength="8000" placeholder="Firefox | 128"></textarea>
             </label>
@@ -229,6 +274,7 @@
         </form>
       </section>
 
+        <dialog id="history" aria-label="Detalle del equipo"><form method="dialog"><button>Cerrar</button></form><h2></h2><pre></pre></dialog>
     </main>
   </body>
 </html>

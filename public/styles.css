@@ -357,3 +357,8 @@ dialog pre { font:inherit; line-height:1.55; }
 .location-grid .free-slot { border-style: dashed; }
 #location-editor, #move-form { margin-block: 1.25rem; }
 #move-rows fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-block: .6rem; }
+
+#comparison-form .toolbar { flex-wrap: wrap; }
+#comparison-results details { min-width: 13rem; }
+#comparison-results details ul { max-height: 18rem; overflow: auto; padding-inline-start: 1.3rem; }
+#comparison-results details li { margin-block: .45rem; }

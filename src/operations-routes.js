@@ -215,4 +215,4 @@ function installOperationsRoutes(app,pool,permission) {
     [org,id(req.params.id),money(req.body?.coste_estimado),money(req.body?.coste_real)])));
 }
 
-module.exports = { installOperationsRoutes, dueNotices };
+module.exports = { installOperationsRoutes, dueNotices, loadOperations };

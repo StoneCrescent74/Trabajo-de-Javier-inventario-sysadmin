@@ -1,5 +1,6 @@
+const { sendCSV } = require('./csv');
 const { withOrganization } = require('./organization');
-const { validateRequirements, compareClassrooms, comparisonCSV } = require('./classroom-comparison');
+const { validateRequirements, compareClassrooms, comparisonRows } = require('./classroom-comparison');
 
 async function loadClassrooms(pool, organization) {
   const { rows } = await pool.query(`
@@ -27,8 +28,7 @@ function installClassroomRoutes(app,pool,permission) {
       const results = compareClassrooms(rooms,requirements,now);
       const date = new Date(now).toISOString();
       if (!exportCsv) return res.json({ aulas:results, fecha:date });
-      res.set({ 'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="comparacion-aulas.csv"' });
-      res.send(comparisonCSV(requirements,results,date));
+      sendCSV(res,'comparacion-aulas',comparisonRows(requirements,results,date));
     };
   }
   app.post('/api/comparacion', ...permission('consultar'), evaluate(false));

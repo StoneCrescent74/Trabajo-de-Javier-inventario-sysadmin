@@ -44,4 +44,5 @@ function groupRooms(assets) {
 if (typeof module !== 'undefined') {
   module.exports = filterAssets;
   module.exports.groupRooms = groupRooms;
+  module.exports.roomName = roomName;
 }

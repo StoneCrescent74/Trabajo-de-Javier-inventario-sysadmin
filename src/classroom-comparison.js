@@ -1,4 +1,4 @@
-const { revision, reportCSV } = require('../public/preparacion');
+const { revision } = require('../public/preparacion');
 const { storageTypes } = require('./preparation-hardware');
 
 function versionParts(value) {
@@ -113,7 +113,7 @@ function compareClassrooms(rooms, requirements, now = Date.now()) {
     (b.disponibles ?? 0) - (a.disponibles ?? 0) || a.id-b.id);
 }
 
-function comparisonCSV(requirements, results, date) {
+function comparisonRows(requirements, results, date) {
   const criteria = [date,requirements.puestos,requirements.ram,requirements.total,requirements.libre,requirements.tipo,
     requirements.virtualizacion,requirements.dias,requirements.programas.map(p => p.nombre + (p.minima ? ' >= ' + p.minima : '')).join(' | ')];
   const rows = [['Evaluado UTC','Puestos solicitados','RAM mínima GB','Capacidad total mínima GB','Espacio libre mínimo GB',
@@ -130,7 +130,7 @@ function comparisonCSV(requirements, results, date) {
       item.compatible ? 'Compatible' : item.motivos.length ? 'No disponible o incompatible' : 'Pendiente',
       item.motivos.join(' | '),item.pendientes.join(' | '),item.intervenciones.join(' | ')]);
   }
-  return reportCSV(rows);
+  return rows;
 }
 
-module.exports = { compareVersions, validateRequirements, compareClassrooms, comparisonCSV };
+module.exports = { compareVersions, validateRequirements, compareClassrooms, comparisonRows };

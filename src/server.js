@@ -1,13 +1,13 @@
 const express = require('express');
 const path = require('node:path');
 const bcrypt = require('bcrypt');
-const { stringify } = require('csv-stringify/sync');
 const session = require('express-session');
 const connectPgSimple = require('connect-pg-simple');
 const { Pool } = require('pg');
 const config = require('./config');
 const { hardwareFields, validatePreparationHardware } = require('./preparation-hardware');
 const { checkDuplicates } = require('./asset-identity');
+const { installExportRoutes } = require('./export-routes');
 const { installImportRoutes } = require('./import-routes');
 const { installLocationRoutes } = require('./locations');
 const { installOperationsRoutes } = require('./operations-routes');
@@ -166,10 +166,6 @@ function parseAssetId(value) {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 }
-function escapeFormulaAfterWhitespace(value) {
-  if (value instanceof Date) return value.toISOString();
-  return typeof value === 'string' && /^\s+[=+\-@＝＋－＠]/u.test(value) ? `'${value}` : value;
-}
 const fields = ['nombre','tipo','direccion_ip','sistema_operativo','estado', ...extraFields,
   'responsable','entorno','etiquetas','proveedor','fecha_compra','fin_garantia','notas','codigo_inventario', ...hardwareFields];
 function publicFields(prefix = '') {
@@ -195,14 +191,9 @@ app.get('/api/activos', ...permission('consultar'), async (req, res) => {
     [req.member.organizacion_id, estado]);
   res.json(result.rows);
 });
-app.get('/api/activos/exportar', ...permission('exportar'), async (req, res) => {
-  const columns = fields.map(key => key === 'direccion_ip' ? 'ip' : key).concat(['id','version','creado_en','modificado_en','verificado_en']);
-  const result = await pool.query(`SELECT ${publicFields()} FROM activos WHERE organizacion_id=$1 AND NOT archivado ORDER BY id DESC`,
-    [req.member.organizacion_id]);
-  const rows = result.rows.map(row => Object.fromEntries(columns.map(key =>
-    [key, escapeFormulaAfterWhitespace(row[key === 'ip' ? 'direccion_ip' : key])])));
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="inventario.csv"' });
-  res.send(stringify(rows, { header:true, bom:true, columns, escape_formulas:true }));
+installExportRoutes(app,pool,permission,async org=>{
+  const result=await pool.query(`SELECT ${publicFields()} FROM activos WHERE organizacion_id=$1 AND NOT archivado ORDER BY id DESC`,[org]);
+  return result.rows;
 });
 app.post('/api/activos', ...permission('editar'), async (req, res) => {
   const asset = validated(req.body);

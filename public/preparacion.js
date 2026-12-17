@@ -20,13 +20,4 @@ function evaluateAsset(a, { ram, program, days }) {
   return { status, reason: [...failures, ...missing].join(' · ') || 'Requisitos registrados satisfechos' };
 }
 
-function reportCSV(rows) {
-  function cell(value) {
-    const text = String(value ?? '');
-    const safe = /^\s*[=+@＝＋＠－-]|^[\t\r\n]/u.test(text) ? "'" + text : text;
-    return '"' + safe.replaceAll('"', '""') + '"';
-  }
-  return '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n');
-}
-
-if (typeof module !== 'undefined') module.exports = { revision, evaluateAsset, reportCSV };
+if (typeof module !== 'undefined') module.exports = { revision, evaluateAsset };

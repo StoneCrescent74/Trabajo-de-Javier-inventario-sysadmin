@@ -358,3 +358,33 @@ Se verificaron permisos de importación JSON y CSV, exportación, etiquetas QR, 
 PostgreSQL 16.16 en loopback, Chrome local y Vitest 5.1.2. Las cuatro pruebas de integración incluyen el caso principal y tres subpruebas. No se eliminaron bases existentes. GitHub solicitó credenciales en la simulación de publicación.
 
 Quedan pendientes las subfases de restauración, rendimiento y auditoría visual, sujetas a autorización. Se conserva main sin cambios y no se realizaron despliegues.
+
+## Subfase 8.2 — integridad y recuperación
+
+Se conserva la rama fase-8-auditoria desde aa3b1ff. La prueba 76 verificaba permisos y aislamiento. Se añadió un recorrido explícito de alta, ubicación, traslado, verificación, historial y exportación con Técnico y Lector. Se comprobó el rechazo del historial desde otra organización.
+
+### PostgreSQL y recuperación
+
+- PostgreSQL 16.16 local. Las pruebas existentes migran una base vacía y una estructura anterior con datos ficticios. Ambas se migran dos veces y se comprueba la conservación de identidad, historial, ubicación y verificación.
+- La nueva prueba consulta el catálogo de claves foráneas, restricciones e índices válidos. Comprueba también el rechazo de una asignación de licencia entre organizaciones.
+- Se ejecutaron scripts/copia.sh y scripts/restaurar.sh sobre bases nuevas con dos organizaciones, usuarios, activos, licencia, asignación e intervención. Se compararon valores completos de diez tablas, incluido el historial y los permisos. Se verificó la inserción posterior con un identificador nuevo y el rechazo de restaurar sobre la misma base existente.
+- La copia excluye los datos de sesión por diseño. Las bases y los archivos temporales de ensayo se conservan. Se requiere el cliente PostgreSQL (pg_dump, pg_restore, createdb y psql) en PATH para npm run test:recuperacion.
+
+### Concurrencia
+
+Las pruebas existentes verifican asignaciones simultáneas al mismo puesto y traslados múltiples. Las nuevas verifican edición simultánea con versión, dos asignaciones a una licencia de una plaza y ausencia de cambios parciales ante un traslado inválido. Se observaron respuestas 200/409 para edición y 201/409 para licencia.
+
+### Resultado final
+
+| Suite | Aprobadas | Fallidas | Omitidas |
+| --- | ---: | ---: | ---: |
+| Cliente | 10 | 0 | 0 |
+| Servidor | 32 | 0 | 0 |
+| Integración | 6 | 0 | 0 |
+| Copia y restauración | 1 | 0 | 0 |
+| Playwright | 30 | 0 | 0 |
+| Total | 79 | 0 | 0 |
+
+La integración cuenta el caso principal y cinco subpruebas. Se ejecutó la suite con Vitest 5.1.2 y Chrome local. No se detectaron defectos de integridad en estos escenarios. Se añadieron pruebas sin modificar el esquema ni datos existentes.
+
+Quedan para la subfase 8.3 el rendimiento, la auditoría visual y la actualización de permisos visibles. No se ha desplegado ni modificado main.

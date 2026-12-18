@@ -328,3 +328,33 @@ Las evidencias locales se guardan fuera del repositorio en `../../outputs/fase-7
 El workflow está preparado y el YAML se ha leído localmente. No se ha ejecutado en GitHub. La simulación de publicación solicitó credenciales y no se subieron cambios. Se genera una copia Git independiente con todas las ramas locales. La impresión se validó en PDF, sin impresora física ni cámara de teléfono. La URL pública y las etiquetas definitivas quedan para un entorno autorizado. Sigue pendiente la ejecución nativa del recolector de Windows y la validación en otros navegadores.
 
 Se recomienda cerrar el alcance funcional y revisar la aplicación personalmente antes de continuar con las pruebas y la seguridad. La Fase 8 requiere autorización expresa. No se ha modificado main ni se ha desplegado en Render.
+
+## Subfase 8.1 — auditoría de permisos y dependencias
+
+Rama fase-8-auditoria desde 362e3ad. Se conservaron las 75 pruebas anteriores y se añadió una subprueba de integración con cuentas independientes en PostgreSQL 16 local.
+
+### Hallazgos y correcciones
+
+| Gravedad | Hallazgo | Estado |
+| --- | --- | --- |
+| Crítica | npm audit señaló dos entradas críticas en Vitest y Tinypool, herramientas de desarrollo. | Corregido al actualizar Vitest a 5.1.2. |
+| Media | npm audit señaló una entrada moderada en @vitest/mocker. | Corregida con la misma actualización. |
+| Baja | La interfaz puede conservar controles del rol anterior hasta recargar. | El servidor vuelve a consultar el rol en cada petición y lo comprueba bajo bloqueo al escribir. Queda pendiente actualizar automáticamente la interfaz. |
+
+La auditoría inicial de producción con npm audit --omit=dev registró cero vulnerabilidades. Tras actualizar, npm audit completo registró cero entradas. No se utilizó npm audit fix --force. La ausencia de avisos conocidos no garantiza ausencia de vulnerabilidades.
+
+Se verificaron permisos de importación JSON y CSV, exportación, etiquetas QR, historial, auditoría y restauración. Se comprobó que las cuentas de otra organización no acceden a fichas, etiquetas, informes ni restauraciones. El historial de un activo ajeno devuelve una lista vacía. Una sesión existente obtiene permiso tras ascender de Lector a Técnico y pierde el permiso al volver a Lector.
+
+### Pruebas reales
+
+| Suite | Aprobadas | Fallidas | Omitidas |
+| --- | ---: | ---: | ---: |
+| Cliente | 10 | 0 | 0 |
+| Servidor | 32 | 0 | 0 |
+| Integración | 4 | 0 | 0 |
+| Playwright | 30 | 0 | 0 |
+| Total | 76 | 0 | 0 |
+
+PostgreSQL 16.16 en loopback, Chrome local y Vitest 5.1.2. Las cuatro pruebas de integración incluyen el caso principal y tres subpruebas. No se eliminaron bases existentes. GitHub solicitó credenciales en la simulación de publicación.
+
+Quedan pendientes las subfases de restauración, rendimiento y auditoría visual, sujetas a autorización. Se conserva main sin cambios y no se realizaron despliegues.

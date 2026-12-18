@@ -148,9 +148,9 @@
           <h3>Configurar ubicación</h3>
           <label><input name="nueva" type="checkbox"> Crear ubicación nueva</label>
           <div class="details-grid">
-            <label>País<input name="pais" maxlength="120"></label>
-            <label>Región<input name="region" maxlength="120"></label>
-            <label>Localidad<input name="localidad" maxlength="120"></label>
+            <label>País<input name="pais" list="paises" maxlength="120"></label>
+            <label>Región<input name="region" list="regiones" maxlength="120"></label>
+            <label>Localidad<input name="localidad" list="localidades" maxlength="120"></label>
             <label>Edificio<input name="edificio" maxlength="120"></label>
             <label>Planta<input name="planta" maxlength="120"></label>
             <label>Aula o sala<input name="espacio" maxlength="120"></label>
@@ -365,7 +365,6 @@
             <label>País<input name="pais" data-options="paises" maxlength="120" placeholder="Ej. España" autocomplete="off"></label>
             <label>Comunidad o región<input name="region" data-options="regiones" maxlength="120" placeholder="Ej. Andalucía" autocomplete="off"></label>
             <label>Localidad<input name="localidad" data-options="localidades" maxlength="120" placeholder="Ej. Sevilla" autocomplete="off"></label>
-            <datalist id="paises"></datalist><datalist id="regiones"></datalist><datalist id="localidades"></datalist>
             <label>Ubicación o edificio (opcional)<input name="edificio" list="sites" maxlength="120" placeholder="Ej. Oficina central"></label>
             <datalist id="sites"></datalist>
             <label>Planta (opcional)<input name="planta" maxlength="120" placeholder="Ej. 2"></label>
@@ -407,6 +406,7 @@
         </form>
       </section>
 
+        <datalist id="paises"></datalist><datalist id="regiones"></datalist><datalist id="localidades"></datalist>
         <dialog id="history" aria-label="Detalle del equipo"><form method="dialog"><button>Cerrar</button></form><h2></h2><div id="profile"></div><pre></pre></dialog>
     </main>
   </body>

@@ -47,6 +47,7 @@ function renderLocation() {
   const edit = room && !locationEditor.elements.nueva.checked;
   for (const key of layoutFields) locationEditor.elements[key].value =
     edit ? room[key] : key === 'primer_puesto' ? 1 : ['filas','columnas'].includes(key) ? 0 : '';
+  document.dispatchEvent(new Event('ubicacion-editor-rendered'));
 }
 
 async function loadLocations(selected = locationChoice.value) {

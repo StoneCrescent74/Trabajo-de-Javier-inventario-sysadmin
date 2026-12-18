@@ -443,6 +443,15 @@ test('configura un aula, previsualiza un traslado y conserva el puesto al recarg
   const id = await asset.getAttribute('data-id');
   await page.locator('.tabs a[href="#ubicaciones"]').click();
   const editor = page.locator('#location-editor');
+  await expect(editor.getByLabel('País')).toHaveAttribute('list', 'paises');
+  await expect(editor.getByLabel('Región')).toHaveAttribute('list', 'regiones');
+  await expect(editor.getByLabel('Localidad')).toHaveAttribute('list', 'localidades');
+  await expect(page.locator('#paises option').first()).toHaveValue('España');
+  await editor.getByLabel('País').fill('España');
+  await expect(page.locator('#regiones option[value="Andalucía"]')).toHaveCount(1);
+  await editor.getByLabel('Región').fill('Andalucía');
+  await expect(page.locator('#localidades option[value="Córdoba"]')).toHaveCount(1);
+  await editor.getByLabel('País').fill('');
   await editor.getByLabel('Aula o sala').fill('201');
   await editor.getByLabel('Filas').fill('2');
   await editor.getByLabel('Columnas').fill('2');

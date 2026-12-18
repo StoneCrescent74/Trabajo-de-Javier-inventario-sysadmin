@@ -1,5 +1,9 @@
 const geoForm = document.querySelector('#asset-form');
 const { pais, region, localidad } = geoForm.elements;
+const locationGeoFields = document.querySelector('#location-editor').elements;
+const locationPais = locationGeoFields.pais;
+const locationRegion = locationGeoFields.region;
+const locationLocalidad = locationGeoFields.localidad;
 const geoStatus = document.querySelector('#geo-status');
 let countries = [];
 let places = [];
@@ -10,25 +14,29 @@ function normalized(value) {
 }
 
 function suggest(id, values) {
-  const unique = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const unique = [...new Set(values.filter(Boolean))].sort((a, b) => {
+    if (id === 'paises' && a === 'España') return b === 'España' ? 0 : -1;
+    if (id === 'paises' && b === 'España') return 1;
+    return a.localeCompare(b, 'es');
+  });
   document.getElementById(id).replaceChildren(...unique.map(name => new Option(name, name)));
 }
 
-function suggestCities() {
-  const area = normalized(region.value);
-  const prefix = normalized(localidad.value);
+function suggestCities(areaField = region, cityField = localidad) {
+  const area = normalized(areaField.value);
+  const prefix = normalized(cityField.value);
   const cities = places.filter(([city, zone]) =>
     (!area || normalized(zone) === area) && normalized(city).startsWith(prefix));
   suggest('localidades', cities.slice(0, 100).map(([city]) => city));
 }
 
-async function loadPlaces() {
+async function loadPlaces(countryField = pais, areaField = region, cityField = localidad) {
   const current = ++lookup;
   places = [];
   suggest('regiones', []);
-  suggestCities();
-  const country = countries.find(c => normalized(c.name) === normalized(pais.value));
-  geoStatus.textContent = 'Elige un país para ver sugerencias.';
+  suggestCities(areaField, cityField);
+  const country = countries.find(c => normalized(c.name) === normalized(countryField.value));
+  if (countryField === pais) geoStatus.textContent = 'Elige un país para ver sugerencias.';
   if (!country) return;
   try {
     const response = await fetch('/api/paises/' + country.code);
@@ -36,26 +44,28 @@ async function loadPlaces() {
     if (current !== lookup) return;
     places = data;
     suggest('regiones', places.map(([, zone]) => zone));
-    suggestCities();
-    geoStatus.textContent = 'Escribe las primeras letras de la localidad.';
+    suggestCities(areaField, cityField);
+    if (countryField === pais) geoStatus.textContent = 'Escribe las primeras letras de la localidad.';
   } catch {
-    if (current === lookup) geoStatus.textContent = 'Sugerencias no disponibles.';
+    if (current === lookup && countryField === pais) geoStatus.textContent = 'Sugerencias no disponibles.';
   }
+}
+
+function normalizeCountry(input) {
+  const match = countries.find(c => normalized(c.name) === normalized(input.value));
+  if (match) input.value = match.name;
 }
 
 pais.addEventListener('input', () => {
   region.value = localidad.value = '';
   loadPlaces();
 });
-pais.onchange = () => {
-  const match = countries.find(c => normalized(c.name) === normalized(pais.value));
-  if (match) pais.value = match.name;
-};
+pais.onchange = () => normalizeCountry(pais);
 region.oninput = () => {
   localidad.value = '';
-  suggestCities();
+  suggestCities(region, localidad);
 };
-localidad.oninput = suggestCities;
+localidad.oninput = () => suggestCities(region, localidad);
 localidad.onchange = () => {
   const matches = places.filter(([city]) => normalized(city) === normalized(localidad.value));
   if (matches.length === 1 && !region.value) region.value = matches[0][1];
@@ -64,8 +74,30 @@ geoForm.addEventListener('reset', () => queueMicrotask(loadPlaces));
 fetch('/api/paises').then(response => response.json()).then(data => {
   countries = data;
   suggest('paises', countries.map(c => c.name));
-  loadPlaces();
+  if (!document.querySelector('#ubicaciones').hidden) {
+    loadPlaces(locationPais, locationRegion, locationLocalidad);
+  } else {
+    loadPlaces();
+  }
 }).catch(() => { geoStatus.textContent = 'Sugerencias no disponibles.'; });
+
+locationPais.addEventListener('input', () => {
+  locationRegion.value = locationLocalidad.value = '';
+  loadPlaces(locationPais, locationRegion, locationLocalidad);
+});
+locationPais.onchange = () => normalizeCountry(locationPais);
+locationRegion.oninput = () => {
+  locationLocalidad.value = '';
+  suggestCities(locationRegion, locationLocalidad);
+};
+locationLocalidad.oninput = () => suggestCities(locationRegion, locationLocalidad);
+locationLocalidad.onchange = () => {
+  const matches = places.filter(([city]) => normalized(city) === normalized(locationLocalidad.value));
+  if (matches.length === 1 && !locationRegion.value) locationRegion.value = matches[0][1];
+};
+document.addEventListener('ubicacion-editor-rendered', () =>
+  loadPlaces(locationPais, locationRegion, locationLocalidad));
+document.addEventListener('mostrar-ficha', () => loadPlaces());
 
 function enablePicker(input) {
   const menu = document.createElement('div');

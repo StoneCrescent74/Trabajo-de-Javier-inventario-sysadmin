@@ -115,6 +115,7 @@ byId('global').onsubmit=event=>{
   if(currentUser) showSection('equipos?'+new URLSearchParams({identity:byId('global').querySelector('input').value}));
 };
 userReady.then(async()=>{
+    document.dispatchEvent(new Event('mostrar-ficha'));
   await loadAssets();
   byId('startup').hidden=true;
   const saved=sessionStorage.getItem('permission-edit-draft');

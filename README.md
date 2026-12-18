@@ -1,162 +1,163 @@
 # Inventario SysAdmin
 
-[Demostración local para 2.º de ASIR](docs/DEMOSTRACION.md) · [Guía de la entrega](docs/entrega.md)
+Inventario SysAdmin es una aplicación web multiusuario para organizar activos informáticos por organización, mantener su ubicación y trazabilidad, evaluar la preparación de aulas y planificar actuaciones técnicas. La aplicación está implementada y probada localmente. El despliegue de producción en Render no está verificado; la configuración de Render no equivale a una publicación operativa.
 
-[Resumen, autocrítica y preguntas para revisión externa](docs/revision.md)
-
-La ubicación ofrece sugerencias de país, región y localidad. Prueba España → Andalucía → Sevilla. Los tres campos son opcionales.
-
-## Ampliación para aulas
-
-Consulta la [guía de defensa para cuatro estudiantes](docs/defensa.md) y el [esquema técnico](docs/tecnica.md). En instalaciones existentes, guarda una copia de seguridad, detén la aplicación, comprueba DATABASE_URL y ejecuta `npm run db:init` antes de `npm start`. La migración conserva los registros y requiere permiso para alterar tablas y crear funciones. No reconstruye cambios anteriores.
-
-La ubicación, planta y sala se pueden rellenar por separado o dejar en blanco. Escribe directamente en Ubicación o edificio o copia una ubicación existente. En software escribe una instalación por línea, por ejemplo `LibreOffice | 24.8`. Para trasladar un equipo usa **Editar** y cambia el destino. **Historial** muestra los cambios. **Eliminar** archiva la ficha y la oculta. Para conservarla visible utiliza el estado **Baja**.
-
-## Descripción
-
-Inventario SysAdmin es una aplicación web sencilla para que un administrador de sistemas registre y consulte los equipos de su entorno. Cada usuario tiene su propio inventario, donde puede gestionar PC, portátiles, servidores y máquinas virtuales, revisar su estado y descargar los datos en CSV.
-
-## Objetivo y utilidad
-
-La aplicación permite mantener en un mismo lugar datos básicos de los equipos: nombre, tipo, dirección IP, sistema operativo y estado. Puede servir como ejercicio de administración y desarrollo web, y como inventario pequeño para un laboratorio o entorno de prácticas. No pretende sustituir una plataforma de gestión de activos completa.
+Documentación relacionada: [demostración local](docs/DEMOSTRACION.md), [guía de entrega](docs/entrega.md), [documentación técnica](docs/tecnica.md), [defensa](docs/defensa.md) y [revisión del proyecto](docs/revision.md). El estado y las pruebas por fase están registrados en [ESTADO_PROYECTO.md](docs/ESTADO_PROYECTO.md).
 
 ## Funcionalidades
 
-- Registro de usuarios e inicio y cierre de sesión.
-- alta, edición y archivo de PC, portátiles, servidores y máquinas virtuales.
-- Estados disponibles: Activo, En mantenimiento y Baja.
-- Filtrado de la lista por estado en el navegador.
-- Aislamiento de los equipos por usuario.
-- Exportación del inventario propio a `inventario.csv`.
-- Hay 33 pruebas implementadas: 8 unitarias de cliente, 6 de servidor y 19 E2E con Chromium.
+- Inventario de PC, portátiles, servidores y máquinas virtuales con identidad, especificaciones, responsable, estado, entorno, fechas, etiquetas y notas. Conserva historial de cambios, verificación, archivo y restauración.
+- Organizaciones con aislamiento de datos y roles Administrador, Técnico y Lector. Las operaciones se autorizan también en el servidor, no solo en la interfaz.
+- Ubicaciones estructuradas por país, región, localidad, edificio, planta y espacio; planos de aula, disponibilidad de puestos, traslados e historial.
+- Comparador de aulas para el caso ASIR y perfiles reutilizables. El presupuesto orientativo de la demo puede sumar 480 €; muestra los precios introducidos sin ajustar automáticamente el IVA.
+- Registro de mantenimiento e intervenciones, garantías, licencias y asignaciones, certificados y avisos de vencimiento. Los certificados se registran manualmente; no se guardan claves privadas ni secretos de activación.
+- Importación selectiva de un equipo desde JSON y revisión/importación por lotes CSV. La importación de lotes crea fichas nuevas; no actualiza en bloque las existentes.
+- Etiquetas imprimibles con códigos QR que contienen únicamente una ruta protegida del activo.
+- Informes y exportación CSV, JSON y Markdown, además de etiquetas imprimibles. La exportación respeta organización y permisos.
+- Asistente local basado en reglas para consultas sencillas del inventario o un CSV elegido por el usuario; no envía esos datos a un modelo externo.
 
-## Arquitectura
+Las comparaciones, estimaciones y verificaciones dependen de datos mantenidos por usuarios. El producto no descubre equipos, certifica compatibilidad física, ejecuta mantenimiento ni calcula el IVA.
 
-El navegador muestra las páginas y envía peticiones a un servidor Node.js con Express. El servidor valida los datos, gestiona las sesiones y consulta PostgreSQL. La base guarda las cuentas, los equipos y las sesiones. La guía de [documentación técnica](docs/tecnica.md) explica con más detalle la arquitectura, el modelo de datos, las rutas, la autenticación y la exportación CSV.
+## Arquitectura y stack
 
-## Tecnologías
+Aplicación monolítica con servidor Node.js y Express, interfaz HTML/CSS/JavaScript sin framework, y PostgreSQL. `pg` gestiona consultas y transacciones; bcrypt protege contraseñas; express-session y connect-pg-simple almacenan sesiones; csv-stringify y Papa Parse procesan informes; qrcode produce etiquetas. Vitest ejecuta pruebas unitarias, Node test cubre integración y recuperación, y Playwright automatiza Chromium. Compose proporciona PostgreSQL local.
 
-- **Node.js y npm:** ejecutan el servidor y gestionan las dependencias.
-- **Express:** sirve las páginas y proporciona la API HTTP.
-- **HTML, CSS y JavaScript:** forman la interfaz, el formulario y la tabla del inventario.
-- **PostgreSQL 16:** almacena usuarios, sesiones y equipos.
-- **node-postgres (`pg`):** conecta Node.js con PostgreSQL.
-- **bcrypt:** guarda las contraseñas como hashes.
-- **express-session y connect-pg-simple:** mantienen sesiones en PostgreSQL.
-- **csv-stringify:** crea el archivo CSV.
-- **Vitest:** ejecuta las pruebas unitarias.
-- **Playwright y Chromium:** automatizan la prueba de extremo a extremo.
-- **Podman y Compose:** ejecutan PostgreSQL en un contenedor local.
+El backend obtiene organización y rol de la sesión y de PostgreSQL, vuelve a comprobar permisos al escribir y serializa cambios por organización. El esquema evoluciona con migraciones numeradas en `src/migrations/`; el inicializador las aplica mediante `npm run db:init`.
 
 ## Requisitos
 
-- Linux, Node.js 18 o posterior y npm.
-- Podman instalado y un proveedor Compose disponible para `podman compose` (por ejemplo, `podman-compose` o `docker-compose`).
-- OpenSSL para generar una clave de sesión local.
-- Conexión a Internet la primera vez para instalar paquetes y Chromium.
-- El puerto `5433` disponible para PostgreSQL y el puerto `3000` disponible para la aplicación. La prueba E2E usa además el puerto `3001`.
+Node.js 22 recomendado (mínimo compatible: 18), npm, PostgreSQL 16 y Git. Para levantar PostgreSQL con Compose se necesita Docker Compose o Podman Compose. Playwright requiere Chromium. Para los scripts de copia y recuperación se necesitan `pg_dump`, `pg_restore`, `createdb`, `psql` y `sha256sum`.
 
-## Instalación y ejecución local en Linux
+## Variables de entorno
 
-1. Abre una terminal en la carpeta del proyecto.
-2. Inicia PostgreSQL con Podman Compose:
-
-   ```bash
-   podman compose -f compose.yaml up -d
-   ```
-
-   El archivo Compose publica PostgreSQL solo en `127.0.0.1:5433` y conserva sus datos en el volumen `postgres_data`.
-
-   Si en tu equipo utilizas el comando clásico `docker-compose` conectado al socket de Podman, puedes usar `docker-compose -f compose.yaml up -d` en su lugar. En una instalación rootless de Podman, puede ser necesario activar primero el socket y definir `DOCKER_HOST` según la configuración local de Podman.
-
-3. Crea el archivo local de configuración:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-4. Genera un valor para `SESSION_SECRET`:
-
-   ```bash
-   openssl rand -hex 32
-   ```
-
-   Copia el resultado en `SESSION_SECRET` dentro de `.env`. No uses el texto marcador del ejemplo en un despliegue. El `DATABASE_URL` de la plantilla ya apunta a la base local `inventario`; si cambias los valores de PostgreSQL en `compose.yaml`, actualiza también esa URL.
-
-5. Instala las dependencias fijadas por el archivo de bloqueo:
-
-   ```bash
-   npm ci
-   ```
-
-6. Crea las tablas e índices que falten en la base indicada por `DATABASE_URL`:
-
-   ```bash
-   npm run db:init
-   ```
-
-7. Arranca la aplicación:
-
-   ```bash
-   npm start
-   ```
-
-8. Abre [http://localhost:3000](http://localhost:3000), regístrate e inicia sesión.
-
-Para detener la aplicación, pulsa `Ctrl+C`. Para detener PostgreSQL sin borrar su volumen, ejecuta `podman compose -f compose.yaml down`.
-Si has iniciado el servicio con `docker-compose`, puedes detenerlo con `docker-compose -f compose.yaml down`.
-
-## Configuración de `.env`
-
-La aplicación utiliza estas variables:
+Parte de [`.env.example`](.env.example). No contiene credenciales de producción; el valor de `SESSION_SECRET` es deliberadamente un marcador que debe reemplazarse.
 
 | Variable | Uso |
 | --- | --- |
-| `DATABASE_URL` | URL de conexión a PostgreSQL. En local debe coincidir con las credenciales y la base configuradas en `compose.yaml`. |
-| `SESSION_SECRET` | Clave privada usada para firmar las sesiones. Genera un valor propio; no lo publiques ni lo subas al repositorio. |
-| `NODE_ENV` | Entorno de ejecución. Usa `development` en local y `production` en producción. |
-| `PORT` | Puerto HTTP de la aplicación; por defecto es `3000`. |
-| `TEST_DATABASE_URL` | Opcional. URL de la base `inventario_test` para las pruebas E2E; si no se indica, se usa el mismo servidor y credenciales de `DATABASE_URL` con el nombre de base `inventario_test`. |
+| `DATABASE_URL` | Conexión PostgreSQL de la aplicación. |
+| `SESSION_SECRET` | Secreto de firma de sesión, único por instalación y de al menos 32 caracteres. |
+| `NODE_ENV` | `development` local; `production` en el servicio desplegado. |
+| `PORT` | Puerto HTTP, por defecto `3000`. |
+| `QR_BASE_URL` | Origen HTTPS que se incorpora en QR de etiquetas definitivas; vacío en local. |
+| `TRUSTED_PROXY_CIDRS` | Redes CIDR explícitamente confiables detrás de proxy. Mantener vacío hasta validar la topología real. |
+| `TEST_DATABASE_URL` | Opcional: destino separado para las pruebas E2E; debe ser PostgreSQL local de pruebas. |
+| `DEMO_DATABASE_URL` | Destino local nuevo `inventario_demo` o `inventario_demo_<sufijo>` para crear datos ficticios. |
+| `DEMO_PASSWORD` | Opcional: contraseña de ensayo del seed; si se omite, se genera una aleatoria y se muestra al terminar. |
 
-En producción las variables se configuran en el panel del proveedor, no en un archivo `.env`. El proyecto ignora `.env` mediante `.gitignore`.
+No subas `.env`, URLs con credenciales, contraseñas, volcados ni claves a Git. En producción, configura los valores en el proveedor. Render genera `SESSION_SECRET`; configura `DATABASE_URL` desde la base asociada. `QR_BASE_URL` debe apuntar al origen público correcto antes de imprimir etiquetas permanentes.
+
+## Instalación local en Linux
+
+Desde la raíz del repositorio:
+
+```bash
+docker compose -f compose.yaml up -d
+cp .env.example .env
+openssl rand -hex 32
+```
+
+Pega el resultado de OpenSSL en `SESSION_SECRET` dentro de `.env`. El Compose local publica PostgreSQL solo en `127.0.0.1:5433`; su usuario y contraseña son únicamente para desarrollo. Continúa:
+
+```bash
+npm ci
+npm run db:init
+npm start
+```
+
+## Instalación local en Windows
+
+Instala Git, Node.js 22, PostgreSQL 16 y Docker Desktop con Compose, o Podman Desktop con Compose. En PowerShell, desde la raíz del repositorio:
+
+```powershell
+docker compose -f compose.yaml up -d
+Copy-Item .env.example .env
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Con Podman Desktop, sustituye `docker compose` por `podman compose`.
+
+Sustituye el marcador de `SESSION_SECRET` en `.env` por el valor generado y ejecuta:
+
+```powershell
+npm ci
+npm run db:init
+npm start
+```
+
+Abre <http://localhost:3000>. Para ejecutar el recolector, abre PowerShell en `public` y ejecuta `./recolectar-windows.ps1`, de acuerdo con la política de ejecución del centro. El JSON generado se revisa antes de importarlo; no se transmite automáticamente.
+
+## Demostración con datos ficticios
+
+El seed crea una base nueva local y rechaza destinos existentes; no forma parte del arranque normal. Consulta [DEMOSTRACION.md](docs/DEMOSTRACION.md) para el procedimiento completo. En Linux:
+
+```bash
+set -a
+. ./.env
+set +a
+export DEMO_DATABASE_URL="${DATABASE_URL%/*}/inventario_demo_ejemplo"
+npm run demo:seed
+export DATABASE_URL="$DEMO_DATABASE_URL"
+export SESSION_SECRET="$(openssl rand -hex 32)"
+export LOCAL_ONLY=1 PORT=3009
+npm start
+```
+
+En PowerShell, desde la raíz, carga `.env` en la sesión, crea la base demo nueva y arranca el servidor:
+
+```powershell
+Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object {
+	$key, $value = $_ -split '=', 2
+	Set-Item -Path "Env:$($key.Trim())" -Value $value.Trim()
+}
+$env:DEMO_DATABASE_URL = $env:DATABASE_URL -replace '/[^/]+$', '/inventario_demo_ejemplo'
+npm run demo:seed
+$env:DATABASE_URL = $env:DEMO_DATABASE_URL
+$env:LOCAL_ONLY = '1'
+$env:PORT = '3009'
+npm start
+```
+
+Abre <http://127.0.0.1:3009/login>. El seed contiene 60 equipos distribuidos en tres aulas de 20 puestos y tres cuentas con roles distintos: `admin@demo.example.test`, `tecnico@demo.example.test` y `lector@demo.example.test`. La contraseña de ensayo se imprime al crear el seed, salvo que se haya definido `DEMO_PASSWORD`.
+
+El recorrido está preparado para mostrar 20/20 puestos compatibles en el aula 101, 12/20 en la 102 y 10/20 en la 103; el presupuesto orientativo de la 102 suma 480 € con los precios introducidos; después se revisan mantenimiento/licencias y se descarga el CSV de inventario. Los datos son sintéticos.
 
 ## Pruebas
 
-Instala Chromium una vez por equipo:
+En GitHub Actions, la regresión de producto consta de 81 pruebas aprobadas: 10 de cliente, 33 de servidor, 7 de integración y 31 Playwright. La suite local completa consta de 82 aprobadas, incluidas las mismas 81 y una prueba de copia/restauración PostgreSQL que no se ejecuta en Actions.
+
+Para repetirlas localmente, inicia una instancia PostgreSQL aislada y configura `DATABASE_URL`/`TEST_DATABASE_URL` para las bases de prueba. No apuntes las pruebas a datos de producción:
 
 ```bash
+npm ci
 npx playwright install chromium
-```
-
-Para la prueba E2E, PostgreSQL debe estar iniciado y `.env` debe tener `DATABASE_URL` configurada. La prueba prepara la base separada `inventario_test`; no usa la base normal `inventario`.
-
-Ejecuta cada suite con:
-
-```bash
 npm run test:cliente
 npm run test:servidor
+npm run test:integracion
 npm run test:e2e
+npm run test:recuperacion
 ```
 
-Los comandos ejecutan 8 pruebas de cliente, 6 de servidor y 19 de navegador. La suite E2E usa el puerto 3001 y la base inventario_test. Para abrir el informe HTML generado por Playwright, ejecuta el siguiente comando.
+`npm run test:e2e` inicializa `inventario_test` y lanza Playwright en el puerto `3001`. La prueba de recuperación requiere herramientas PostgreSQL de cliente. Las bases creadas por las pruebas pueden permanecer en el servidor local.
+
+## Render y ciclo de vida de PostgreSQL
+
+`render.yaml` describe un servicio web Node.js y PostgreSQL 16 en el plan gratuito, con despliegue automático configurado desde `main`. **La aplicación y la base de producción no están verificadas ni se consideran desplegadas por el hecho de que exista este Blueprint.** No ejecutes el Blueprint ni publiques en `main` sin autorización explícita. Antes de activar el servicio, valida HTTPS, proxies de confianza, migraciones, backups, permisos y recuperación.
+
+**Aviso de caducidad:** la base PostgreSQL gratuita de Render caduca a los 30 días según el plan gratuito y puede dejar de estar disponible/eliminar sus datos. No la uses como almacenamiento permanente. Antes de la fecha límite, guarda y verifica un backup completo fuera de Render. Para recrearla tras caducar: crea una base PostgreSQL nueva, detén temporalmente el servicio web antes de que inicialice el destino vacío y restaura el dump en esa base nueva con `pg_restore`; después actualiza `DATABASE_URL`, arranca el servicio y verifica que `npm run db:init` reconoce las migraciones restauradas. Restaura primero en una base de ensayo y no ejecutes `pg_restore` sobre una base ya inicializada o con datos. Si no existe un backup previo, no se puede recuperar automáticamente el contenido de la base caducada; habrá que regenerar los datos o restaurar una copia externa. Revisa el plazo y las condiciones vigentes del proveedor antes de operar.
+
+## Copias de seguridad y restauracion
+
+Los scripts usan variables estándar de libpq (`PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` y autenticación local protegida por `.pgpass` o el gestor de credenciales). Ejecuta el backup en un directorio privado que no esté dentro del repositorio:
 
 ```bash
-npx playwright show-report
+export PGDATABASE=inventario
+bash scripts/copia.sh /ruta/privada
 ```
 
-También puedes ejecutar una sola E2E por su nombre, por ejemplo `npm run test:e2e -- --grep "registra un usuario"`.
+El script crea un dump custom, excluye únicamente los datos de la tabla de sesiones, valida que `pg_restore` pueda leerlo y genera un `.sha256`. Para un ensayo de restauración en una base nueva cuyo nombre empiece por `ensayo_`:
 
-## Despliegue
+```bash
+bash scripts/restaurar.sh /ruta/privada/inventario-XXXXXXXX.dump ensayo_asir
+```
 
-**Producción pendiente de verificación.** Para la defensa en clase, usa la demostración local con PostgreSQL 16. La disponibilidad de Render y su conexión a la base de datos se comprobarán cuando se autorice el despliegue.
-
-## Asistente local
-
-Tras actualizar dependencias con `npm ci`, abre **Asistente de inventario**. Consulta los equipos de tu cuenta o un CSV UTF-8 de hasta 1 MB con cabeceras como `nombre,ram_gb,espacio,estado`. Usa «resumen», «aula 101», «menos de 16 GB», «buscar Firefox», «en mantenimiento» o «cómo trasladar». El asistente usa reglas locales y muestra hasta 20 nombres por consulta. Consulta la [propuesta para el profesor](docs/propuesta-profesor.md).
-
-
-## Pruebas locales y GitHub Actions
-
-La última regresión local completa de la subfase 8.4 terminó con 82 pruebas aprobadas, incluidas las de recuperación de copias.
-
-[GitHub Actions para esta rama](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/actions/workflows/ci.yml?query=branch%3Afase-9-documentacion) ejecuta las pruebas de cliente, servidor, integración y navegador con Chromium. La recuperación de copias se comprueba por separado en local. Consulta el resultado del commit que vayas a presentar.
+Verifica el checksum, los recuentos y una muestra de usuarios, activos e historial antes de aceptar la copia. La restauración no sobrescribe una base existente y las sesiones no se restauran. Protege y cifra los dumps: contienen datos personales y hashes de contraseñas. Conserva una copia separada de la infraestructura donde se ejecuta la aplicación.

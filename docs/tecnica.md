@@ -2,224 +2,112 @@
 
 ## Arquitectura
 
-La aplicación se organiza en tres partes:
+Inventario SysAdmin es una aplicación monolítica: el navegador usa HTML, CSS y JavaScript servido desde `public/` y `src/views/`; Express en `src/server.js` atiende páginas y API; PostgreSQL almacena usuarios, organizaciones, activos, sesiones y operaciones. `pg` usa consultas parametrizadas y transacciones. La autenticación se basa en bcrypt, express-session y connect-pg-simple. El frontend no usa un framework.
 
-- **Frontend:** páginas HTML y estilos servidos desde `public/`; `src/views/inventario.html` es la vista protegida del inventario. JavaScript del navegador gestiona formularios, filtros, tabla, descarga y llamadas HTTP.
-- **Backend:** un servidor Express en `src/server.js` sirve las páginas, valida los datos, gestiona sesiones y expone la API.
-- **Base de datos:** PostgreSQL almacena usuarios, sesiones y equipos. El servidor accede mediante `pg`; las consultas usan parámetros para separar los datos de las instrucciones SQL.
-
-En local, Compose ejecuta PostgreSQL 16 y publica el puerto del contenedor `5432` en `127.0.0.1:5433`. Los datos sobreviven al reinicio del contenedor gracias al volumen `postgres_data`.
-
-## Comunicación
-
-1. El navegador solicita una página a Express. Los archivos públicos se sirven desde `public/`; la vista del inventario requiere una sesión.
-2. El JavaScript de inventario realiza peticiones `fetch` a `/api/activos` para leer, crear, editar o eliminar equipos.
-3. Express comprueba la sesión y valida los campos. A continuación consulta PostgreSQL mediante el pool de `pg`.
-4. PostgreSQL devuelve los datos; Express responde con JSON, CSV o una redirección, según la ruta.
-5. El navegador actualiza la tabla. El filtrado por estado de la interfaz se hace con `filterAssets` en el cliente.
-
-Las consultas de equipos siempre filtran también por el identificador de usuario de la sesión. Por tanto, conocer el identificador de otro equipo no permite leerlo, editarlo ni borrarlo desde la API.
-
-## Estructura del proyecto
-
-| Ruta | Función |
-| --- | --- |
-| `compose.yaml` | Define PostgreSQL 16, el puerto local y el volumen persistente. |
-| `package.json` / `package-lock.json` | Dependencias y comandos reproducibles del proyecto. |
-| `.env.example` | Plantilla de configuración local; no es el archivo de secretos. |
-| `.gitignore` | Excluye `.env`, dependencias y resultados generados. |
-| `public/index.html` | Página inicial con enlaces de registro e inicio de sesión. |
-| `public/registro.html` | Formulario para crear una cuenta. |
-| `public/login.html` | Formulario de inicio de sesión. |
-| `public/forms.js` | Muestra mensajes según el resultado de registro o acceso. |
-| `public/styles.css` | Estilos de las páginas y del inventario, incluidos ajustes para móvil. |
-| `public/asset-filters.js` | Función de filtrado por estado compartida con las pruebas unitarias. |
-| `public/inventario.js` | Carga y dibuja equipos, procesa formularios y acciones de la tabla y descarga CSV. |
-| `src/server.js` | Configura Express, sesiones, rutas HTTP, API, CSV y escucha en el puerto configurado. |
-| `src/config.js` | Lee las variables de entorno y carga `.env` fuera de producción. |
-| `src/asset-validation.js` | Valida los campos de los equipos y define tipos y estados admitidos. |
-| `src/db-init.js` | Crea las tablas e índices de la base principal si no existen. |
-| `src/ampliacion.sql` | Amplía activos e instala el historial. |
-| `src/test-db-init.js` | Crea `inventario_test` si falta y prepara allí el mismo esquema, sin vaciar la base existente. |
-| `src/views/inventario.html` | Formulario, filtros y tabla del inventario autenticado. |
-| `tests/unit/cliente.test.js` | Prueba la función real de filtro del cliente. |
-| `tests/unit/servidor.test.js` | Prueba la función real de validación del servidor. |
-| `tests/e2e/inventario.spec.js` | Prueba flujos de uso con navegador Chromium y PostgreSQL. |
-| `playwright.config.js` | Configura Chromium, servidor de pruebas en `3001` e informe HTML. |
+Las decisiones de organización y rol se cargan desde la membresía persistida. `withOrganization` serializa escrituras por organización, vuelve a validar el permiso dentro de la transacción y configura el actor que registran los triggers. Las claves foráneas compuestas y los filtros por `organizacion_id` evitan referencias cruzadas entre organizaciones. El inicializador `src/db-init.js` aplica, con bloqueo y seguimiento de checksum, las migraciones ordenadas de `src/migrations/`.
 
 ## Modelo de datos PostgreSQL
 
-El esquema se crea con `npm run db:init` para desarrollo o mediante el inicializador E2E para la base aislada.
+- `usuarios` mantiene email y hash bcrypt. `session` almacena sesiones persistentes, con índice por caducidad.
+- `organizaciones` contiene el espacio de trabajo; `miembros` relaciona cada usuario con una organización y el rol `Administrador`, `Tecnico` o `Lector`. `eventos_organizacion` audita altas, roles y otras acciones administrativas.
+- `activos` mantiene identidad estable (`id`, `usuario_id`, `organizacion_id`), datos de hardware/software, responsable, estado, fechas, verificación, entorno, etiquetas, garantía, costes de adquisición, versión optimista, ubicación, puesto, código de inventario y posible anfitrión de máquina virtual. `usuario_id` se conserva como dato histórico aunque la autorización actual se delimita por organización.
+- `ubicaciones` normaliza país, región, localidad, edificio, planta y espacio, además de filas, columnas y primer número de puesto. Las restricciones impiden duplicar ubicaciones por organización o asignar el mismo puesto dos veces; claves foráneas y triggers validan el plano y el anfitrión físico.
+- `historial` guarda instantáneas JSONB anterior/posterior, fecha, autor, acción y datos de traslado. `historial_operaciones` audita cambios de intervenciones, licencias, asignaciones, certificados y garantías.
+- `perfiles_preparacion` guarda requisitos reutilizables; las mediciones de hardware y virtualización permanecen en `activos`.
+- `intervenciones` registra estado, prioridad, clase, técnico, fecha, condición fuera de servicio y costes. Un trigger sincroniza el estado del activo cuando el mantenimiento bloqueante lo inició la aplicación.
+- `licencias` y `asignaciones_licencia` conservan límites, periodicidad, costes, asignaciones activas e historial de liberación. `certificados` guarda metadatos de servicio/dominio/activo y vencimiento, nunca secretos criptográficos.
+- `migraciones` registra identificador y SHA-256 de cada script aplicado.
 
-### `usuarios`
+### Unicidad, integridad y concurrencia
 
-| Campo | Tipo | Restricciones |
-| --- | --- | --- |
-| `id` | `SERIAL` | Clave primaria. |
-| `email` | `TEXT` | Obligatorio y único. La aplicación normaliza el correo a minúsculas antes de guardarlo. |
-| `password_hash` | `TEXT` | Obligatorio; contiene el hash bcrypt, no la contraseña en texto claro. |
+`activos` tiene `activo_codigo_unico`, índice único parcial sobre `(organizacion_id, lower(codigo_inventario))` cuando el código no es NULL. Los nombres, IP y series fiables se validan en la aplicación bajo bloqueo por organización y solo contra activos no archivados; no se afirma que tengan índices únicos SQL. Se conservan duplicados históricos. Otros controles incluyen el puesto único diferible por organización/ubicación, la asignación de licencia activa y límites de plazas validados bajo bloqueo. La versión de ficha detecta ediciones obsoletas; la API responde conflicto en vez de sobrescribir silenciosamente.
 
-La restricción `UNIQUE` sobre `email` también crea el índice único que impide cuentas duplicadas.
+Los datos heredados sin autor o fecha verificable permanecen desconocidos. La unicidad de la serie no se usa como clave primaria. Las importaciones vuelven a validar sus revisiones al confirmar.
 
-### `activos`
+### Migraciones
 
-| Campo | Tipo | Restricciones |
-| --- | --- | --- |
-| `id` | `SERIAL` | Clave primaria. |
-| `usuario_id` | `INTEGER` | Obligatorio; clave foránea a `usuarios.id`, con `ON DELETE CASCADE`. |
-| `nombre` | `TEXT` | Obligatorio; la aplicación limita su longitud a 120 caracteres. |
-| `tipo` | `TEXT` | Obligatorio; `CHECK` permite `Servidor`, `PC`, `Portátil` o `Máquina virtual`. |
-| `direccion_ip` | `INET` | Opcional. Acepta IPv4 o IPv6. |
-| `sistema_operativo` | `TEXT` | Obligatorio; la aplicación limita su longitud a 120 caracteres. |
-| `estado` | `TEXT` | Obligatorio; `CHECK` permite `Activo`, `En mantenimiento` o `Baja`. |
+| Migración | Evolución |
+| --- | --- |
+| `001_base.sql` | Usuarios, sesiones, activos básicos, historial de activos, fechas y campos técnicos. |
+| `002_organizaciones.sql` | Organizaciones, membresías/roles, propietario organizativo, campos de gestión y auditoría de activo. |
+| `003_auditoria_organizacion.sql` | Registro de eventos administrativos por organización. |
+| `004_ubicaciones.sql` | Ubicaciones normalizadas, planos, puestos, anfitrión virtual y traslado. |
+| `005_comparador.sql` | Mediciones de almacenamiento/virtualización y perfiles de preparación. |
+| `006_operaciones.sql` | Mantenimiento, licencias, asignaciones, certificados, garantías y costes/auditoría operativa. |
+| `007_auditoria_importaciones.sql` | Acciones de historial para importaciones JSON. |
+| `008_revision_csv.sql` | Huella única de revisión para confirmar lotes CSV sin repetición. |
 
-La relación es de uno a muchos: un usuario puede tener varios activos y cada activo pertenece a un usuario. La referencia al historial impide borrar físicamente activos con eventos, incluso en cascada. Existe un índice explícito `idx_activos_usuario_id` para las consultas por propietario.
+Para un entorno con datos, detener el servicio, verificar destino, obtener y validar un dump, restaurarlo en una base de ensayo y revisar la migración antes de aplicar `npm run db:init`. Las migraciones modifican el esquema; no deben probarse directamente sobre producción sin backup y autorización.
 
-### `session`
+## Autenticación y controles
 
-La tabla la utiliza `connect-pg-simple` para persistir sesiones:
+El registro crea una organización y una cuenta Administrador. La contraseña se almacena como hash bcrypt. Al iniciar sesión se regenera el ID de sesión y connect-pg-simple persiste la sesión en PostgreSQL. Las cookies son HttpOnly y SameSite=Lax; en producción son Secure. Las rutas privadas exigen sesión. Las escrituras verifican Origin, permisos y organización, usan parámetros SQL y validación de entrada; también hay límites de intentos y solicitudes. El secreto de sesión debe tener al menos 32 caracteres y no coincidir con marcadores de ejemplo. `TRUSTED_PROXY_CIDRS` se configura solo si se verifica la red real del proxy.
 
-| Campo | Tipo | Restricciones |
-| --- | --- | --- |
-| `sid` | `VARCHAR` | Clave primaria de la sesión. |
-| `sess` | `JSON` | Contenido serializado de la sesión. |
-| `expire` | `TIMESTAMP(6)` | Fecha de expiración. |
+## Matriz de permisos RBAC
 
-El inicializador crea el índice `IDX_session_expire` sobre `expire`.
-
-Las restricciones de tipos, estados, campos vacíos, longitudes e IP se comprueban en parte en la aplicación. No todas ellas están duplicadas como restricciones SQL.
-
-## Autenticación y protección
-
-- El registro normaliza y valida el correo, exige una contraseña de al menos 8 caracteres y limita su tamaño a 72 bytes, compatible con bcrypt.
-- bcrypt guarda la contraseña con coste 12; nunca se almacena el texto original.
-- Al iniciar sesión, el servidor compara la contraseña con el hash y regenera el identificador de sesión.
-- La sesión se guarda en PostgreSQL. La cookie `inventario.sid` es `httpOnly`, usa `SameSite=Lax` y dura hasta 24 horas. En producción también se configura como `secure` y Express confía en un proxy.
-- `requireAuthentication` protege la vista `/inventario` y las rutas de datos y exportación. Si falta sesión, el navegador se redirige a `/login`.
-- Las operaciones sobre activos condicionan la consulta SQL por `usuario_id`. Para un identificador de otro usuario, las rutas de edición y borrado responden `404`.
-- `POST /logout` destruye la sesión y elimina la cookie.
-
-## Endpoints HTTP
-
-| Método | Ruta | Acceso | Función |
+| Operación | Administrador | Técnico | Lector |
 | --- | --- | --- | --- |
-| `GET` | `/` | Público | Devuelve la página inicial. |
-| `GET` | `/registro` | Público | Muestra el formulario de registro. |
-| `POST` | `/registro` | Público | Valida y crea un usuario; después redirige al inicio de sesión. |
-| `GET` | `/login` | Público | Muestra el formulario de acceso. |
-| `POST` | `/login` | Público | Verifica credenciales, inicia sesión y redirige al inventario. |
-| `GET` | `/inventario` | Autenticado | Devuelve la vista del inventario. |
-| `POST` | `/logout` | Sin requisito de autenticación en la ruta | Destruye la sesión actual, si existe, y redirige al inicio de sesión. |
-| `GET` | `/api/activos` | Autenticado | Devuelve los activos del usuario como JSON. Acepta `?estado=` opcional; `Todos` equivale a no filtrar. |
-| `POST` | `/api/activos` | Autenticado | Valida y crea un activo; responde `201` con JSON. |
-| `PUT` | `/api/activos/:id` | Autenticado | Valida y actualiza un activo propio; responde `404` si no existe para ese usuario. |
-| `GET` | `/api/activos/:id/historial` | Autenticado | Cambios propios, del más reciente al más antiguo. |
-| `DELETE` | `/api/activos/:id` | Autenticado | Archiva un activo propio y responde `204` si se archiva y `404` si no pertenece al usuario o no existe. |
-| `GET` | `/api/activos/exportar` | Autenticado | Descarga el inventario propio como CSV. |
+| Consultar panel, fichas, ubicaciones, preparación, operaciones e historial | Sí | Sí | Sí |
+| Exportar informes, CSV/JSON/Markdown y etiquetas | Sí | Sí | Sí |
+| Crear/editar fichas, verificar, trasladar e importar equipos | Sí | Sí | No |
+| Gestionar intervenciones de mantenimiento | Sí | Sí | No |
+| Archivar y restaurar activos | Sí | No | No |
+| Configurar ubicaciones, usuarios, roles y organización | Sí | No | No |
+| Gestionar licencias, asignaciones, renovaciones, certificados, garantías y costes de adquisición | Sí | No | No |
+| Guardar/editar perfiles de preparación | Sí | Sí | No |
 
-La interfaz carga `/api/activos` sin parámetro y aplica el filtro con JavaScript en el navegador. La API también admite el parámetro de estado para otros clientes.
+Las operaciones no permitidas se rechazan en API con `403`; la interfaz puede ocultar acciones, pero no es el control de seguridad. Las sesiones abiertas reciben los permisos vigentes de la base y el cliente refresca la vista si detecta un cambio de rol.
 
-## Variables de entorno
+## Endpoints
 
-| Variable | Obligatoria | Valor o comportamiento |
+Todas las rutas `/api` privadas requieren sesión y se limitan a la organización autenticada. Las siguientes familias resumen la API implementada; los permisos se verifican en cada endpoint.
+
+| Familia y rutas representativas | Permiso mínimo | Función |
 | --- | --- | --- |
-| `DATABASE_URL` | Sí | URL PostgreSQL. En local, apunta a `inventario` en el puerto `5433`. |
-| `SESSION_SECRET` | Sí | Clave privada de firma. Debe ser distinta por instalación y no debe publicarse. |
-| `NODE_ENV` | No | Por defecto `development`. En `production` no se carga `.env`, se activa la confianza en el proxy y las cookies son `secure`. |
-| `PORT` | No | Puerto de escucha, por defecto `3000`. Playwright lo establece en `3001` para su servidor de pruebas. |
-| `TEST_DATABASE_URL` | No | Variable opcional para indicar explícitamente la URL de `inventario_test`; debe usar el mismo host, puerto y credenciales que `DATABASE_URL`. Si falta, se deriva cambiando el nombre de la base a `inventario_test`. |
+| `GET /api/me`, `GET /api/paises`, `GET /api/paises/:codigo` | Consultar | Sesión, perfil y catálogo geográfico. |
+| `GET/POST /api/activos`, `PUT /api/activos/:id` | Consultar / Editar | Listar, crear y editar fichas. |
+| `GET /api/activos/:id/historial`, `GET /api/archivados`, `POST /api/activos/:id/verificar` | Consultar / Editar | Historial, archivo y verificación. |
+| `DELETE /api/activos/:id`, `POST /api/activos/:id/restaurar` | Archivar (Administrador) | Archivar o restaurar sin borrar físicamente. |
+| `GET /api/panel`, `GET /api/auditoria`, `GET/POST/PATCH /api/usuarios`, `PATCH /api/organizacion` | Consultar / Administrar | Dashboard, auditoría y administración del espacio de trabajo. |
+| `GET/POST/PUT /api/ubicaciones`, `POST /api/traslados/previsualizar`, `POST /api/traslados` | Consultar / Administrar / Editar | Planos y traslados. |
+| `POST /api/comparacion`, `POST /api/comparacion/exportar`, `GET/POST/PUT /api/perfiles-preparacion`, `POST /api/presupuesto[/csv]` | Consultar / Exportar / Editar | Comparador, perfiles y estimación. |
+| `/api/operaciones`, `/api/operaciones/avisos`, `/api/operaciones/historial/:entidad/:id` | Consultar | Mantenimiento, vencimientos e historial. |
+| `/api/operaciones/intervenciones` y `/:id` | Editar | Alta y edición de intervenciones. |
+| `/api/operaciones/licencias`, asignaciones, liberaciones y renovaciones | Administrar | Gestión de licencias y plazas. |
+| `/api/operaciones/certificados`, renovaciones, `/garantias/:id` y `/adquisiciones/:id` | Administrar | Certificados, garantías y costes de adquisición. |
+| `/api/importaciones/equipo/*`, `/api/importaciones/lote/*` | Editar | Previsualizar, revisar errores y confirmar importaciones JSON/CSV. |
+| `/api/activos/exportar`, `/api/exportaciones/:informe`, `/api/exportaciones/:kind.:format`, `/api/renovacion[/csv]`, `/etiquetas` | Exportar | Informes, renovaciones y hojas de etiquetas. |
+| `GET /q/:id` | Sesión para ficha | Resolución QR con comprobación de acceso a la ficha. |
 
-Fuera de producción, `src/config.js` carga `.env` con dotenv. En producción las variables deben configurarse en el entorno del servicio. No se debe desplegar el marcador de `SESSION_SECRET` de `.env.example`.
+Registro e inicio de sesión están en `POST /registro` y `POST /login`; `POST /logout` destruye la sesión. Las respuestas API distinguen falta de autenticación (`401`), permiso insuficiente (`403`), recurso ajeno/inexistente (`404`) y conflicto de versión o revisión (`409`).
 
-## Exportación CSV
+## Variables de entorno y ejecución
 
-El endpoint de exportación consulta solo los activos del usuario autenticado y los ordena por identificador descendente. El CSV empieza con las columnas `nombre`, `tipo`, `ip`, `sistema_operativo` y `estado`. Siguen marca, modelo, serie, procesador, ram_gb, gpu, almacenamiento, software, edificio, planta, espacio, pais, region, localidad, id, creado_en, modificado_en y verificado_en. PostgreSQL devuelve la IP sin máscara CIDR mediante `host(...)`. `csv-stringify` genera la cabecera y escapa valores que podrían interpretarse como fórmulas en una hoja de cálculo. La respuesta se envía como `text/csv; charset=utf-8` con el nombre `inventario.csv`.
+La plantilla está en [`.env.example`](../.env.example). En local se usa `DATABASE_URL`, `SESSION_SECRET`, `NODE_ENV` y `PORT`; `QR_BASE_URL` define el origen de las etiquetas y `TRUSTED_PROXY_CIDRS` solo se establece tras validar proxies. `TEST_DATABASE_URL`, `DEMO_DATABASE_URL` y `DEMO_PASSWORD` son específicas de pruebas/demo. La instalación y comandos se detallan en [README](../README.md).
 
-En el navegador, el botón de descarga solicita el endpoint, crea temporalmente un objeto Blob y descarga el archivo.
+## Informes y formatos
 
-## Pruebas automatizadas
+Los informes se proyectan explícitamente por organización, con cabeceras españolas. CSV usa UTF-8 con BOM, punto y coma y protección frente a fórmulas; JSON y Markdown contienen campos de informe, no objetos internos completos. El presupuesto usa céntimos enteros y precios introducidos; no añade IVA automáticamente. El comparador vuelve a evaluar datos vigentes al exportar. Los QR contienen origen y ruta protegida, no una copia de la ficha.
 
-La suite incluye 8 pruebas unitarias de cliente, 6 de servidor y 19 de navegador. Consulta la [guía de entrega](entrega.md) para los flujos de aceptación.
+## Desarrollo asistido por IA y refactorizaciones
 
-`npm run test:e2e` ejecuta primero `src/test-db-init.js` y luego Playwright. El inicializador crea `inventario_test` si todavía no existe y crea las tablas que falten. No borra los datos de esa base en ejecuciones posteriores; las cuentas y activos de prueba pueden permanecer allí. La configuración de Playwright inicia otro servidor en `127.0.0.1:3001` con esa base.
+Se utilizó GitHub Copilot en Visual Studio Code de forma iterativa: cada incremento se revisó localmente y se contrastó con pruebas, migraciones y recorridos de navegador. El historial Git deja las entregas identificables por commit, no solo por una descripción retrospectiva.
 
-Para ejecutar las pruebas:
+| Fase / commits representativos | Iteración y refactorización registrada |
+| --- | --- |
+| Fase 1: `46ca788`, `1e9ce9b`, `5bd2540` | Separación de organización, permisos y control de versión; migraciones desde cuentas individuales y pruebas de aislamiento. |
+| Fases 2–3: `9473d3e`, `acb809c`, `1cd8b56`, `d5c0751` | Ubicaciones/planos y comparador se extrajeron a módulos propios (`locations`, `classroom-*`, `preparation-hardware`) con rutas y validación separadas. |
+| Fases 4–5: `9f05112`, `842b4a9`, `e3e91d9`, `dad12f3` | Operaciones pasaron a tablas/rutas dedicadas; importación selectiva y generación CSV se centralizaron con revisión y control de versiones. |
+| Fases 6–7: `9057c07`, `4263628`, `792d475`, `52a9741`, `4a66f68` | Panel, navegación, importación masiva, presupuesto y formatos se separaron en módulos de dominio reutilizables. |
+| Fase 8: `7ac3bd9`, `346c981`, `393c9d6`, `8a0b8fa` | Refuerzo de dependencias, restauración/concurrencia, sincronización de roles, límites y confianza explícita en proxy; ajustes puntuales guiados por pruebas. |
+| Fase 9: `3f3fb48`, `6b14c29` | Seed reproducible solo para demo local y ajuste de CI a Ubuntu 24.04 después del fallo de instalación de Chromium en Ubuntu 26.04. |
 
-```bash
-npm run test:cliente
-npm run test:servidor
-npx playwright install chromium
-npm run test:e2e
-```
+Este registro describe iteraciones comprobables en el historial; la asistencia de IA no sustituye revisión humana, pruebas ni aprobación de despliegue.
 
-Se puede ejecutar una sola prueba E2E pasando su nombre como filtro. Por ejemplo:
+## Copias y recuperacion
 
-```bash
-npm run test:e2e -- --grep "registra un usuario"
-```
+`scripts/copia.sh` crea un dump PostgreSQL en formato custom, excluye filas de `session`, comprueba que el archivo se puede listar con `pg_restore` y genera SHA-256. `scripts/restaurar.sh` valida checksum, exige nombre nuevo `ensayo_*`, restaura en transacción y muestra recuentos iniciales. La prueba `npm run test:recuperacion` compara datos relacionados y verifica que no se sobrescribe una base. Requiere utilidades cliente PostgreSQL y credenciales configuradas fuera del repositorio. Los detalles operativos están en [entrega.md](entrega.md#copias-y-recuperacion).
 
-PostgreSQL debe estar iniciado y `DATABASE_URL` debe estar configurada. La prueba E2E usa `inventario_test`, no la base normal `inventario`.
+## Pruebas y estado de despliegue
 
-## Despliegue previsto en Render
-
-Producción pendiente de verificación. El archivo `render.yaml` describe una configuración prevista. Antes de usarla se requiere autorización y revisar la base de datos elegida. No activar PostgreSQL gratuito de Render.
-
-1. Crear una base PostgreSQL y un servicio web Node.js en Render, conectados al mismo proyecto.
-2. Configurar **Build Command** como `npm ci` y **Start Command** como `npm run db:init && npm start`.
-3. Añadir al entorno del servicio la URL interna de PostgreSQL como `DATABASE_URL`, un `SESSION_SECRET` generado para producción y `NODE_ENV=production`. Usar el puerto proporcionado por la plataforma.
-4. Verificar el registro, el inicio de sesión y la exportación usando la URL HTTPS asignada por Render, y añadirla al README.
-
-La URL y las credenciales de producción no deben guardarse en el repositorio ni publicarse en la documentación.
-
-## Proceso de desarrollo mediante inteligencia artificial
-
-Utilizamos GitHub Copilot en Visual Studio Code para desarrollar la aplicación poco a poco. Después de cada cambio revisamos el código y comprobamos el resultado con la aplicación o las pruebas. Copilot fue una ayuda durante el trabajo; las decisiones y comprobaciones se hicieron revisando el proyecto.
-
-Durante el desarrollo encontramos estos problemas:
-
-- **`docker-compose` no conectaba con Podman.** El comando no encontraba el servicio de contenedores de Podman. Lo solucionamos activando el socket de Podman y configurando `DOCKER_HOST` para que `docker-compose` utilizara ese socket. Lo comprobamos volviendo a ejecutar Compose y verificando que PostgreSQL arrancaba y quedaba disponible en el puerto local configurado.
-- **La dirección IP aparecía con `/32` al editar un equipo.** PostgreSQL guarda los valores `INET` con su máscara, y la aplicación recibía esa representación al leer el equipo. Usamos `host(direccion_ip)` en las consultas para devolver la IP sin la máscara. Lo comprobamos editando un equipo y verificando que el campo mostraba la IP original, y que se conservaba al guardar el cambio de estado.
-- **Las pruebas podían utilizar la base principal.** Para evitar mezclar datos de prueba con los datos normales, separamos `inventario_test` de `inventario`. El inicializador de pruebas prepara la base de pruebas y Playwright configura el servidor E2E para conectarse a ella. Lo comprobamos revisando la URL de base que recibe ese servidor y ejecutando la prueba E2E contra `inventario_test`, sin cambiar la configuración de la base principal.
-
-## Mantenimiento y mejoras posibles
-
-- Mantener `package-lock.json` actualizado junto a `package.json` y usar `npm ci` en instalaciones reproducibles.
-- Aplicar actualizaciones de dependencias y revisar los avisos de seguridad antes de desplegar.
-- Hacer copias de seguridad y comprobar restauraciones de PostgreSQL.
-- Añadir paginación o búsqueda si crece el inventario.
-- Añadir límites de intentos de inicio de sesión, protección CSRF y políticas de contraseña más completas.
-- Ampliar la limpieza de datos E2E si se desea que `inventario_test` quede vacío tras cada ejecución.
-- Añadir un proceso de migraciones para cambios futuros del esquema.
-
-## Extensión del esquema
-
-`usuarios (1) ── (N) activos (1) ── (N) historial`. Las sesiones se mantienen en la tabla original. Ver [SQL ejecutable](../src/ampliacion.sql) y [recorrido de las consultas](defensa.md).
-
-| Tabla | Campos | Tipo y uso |
-|---|---|---|
-| activos | marca, modelo, serie, procesador, gpu, almacenamiento | TEXT opcional. Almacenamiento admite varios discos con capacidad y tecnología. |
-| activos | ram_gb | INTEGER positivo opcional |
-| activos | software | TEXT opcional con pares de programa y versión ordenados |
-| activos | edificio, planta, espacio | TEXT opcional. Cada campo es independiente. |
-| activos | archivado | BOOLEAN obligatorio, inicialmente falso |
-| historial | id, activo_id | BIGSERIAL PK e INTEGER FK a activos.id |
-| historial | fecha | TIMESTAMPTZ del servidor |
-| historial | antes, despues | JSONB con la fila completa. Solo antes admite NULL. |
-
-## Autocompletado geográfico
-
-Tres columnas TEXT opcionales de activos, pais, region y localidad, amplían la dirección. El CSV las incluye entre espacio e id. La migración deja los valores anteriores sin asignar. El historial conserva las columnas nuevas desde la siguiente escritura.
-
-`src/geografia.js` agrupa las localidades por código de país en memoria al arrancar. GET /api/paises devuelve nombres en español y códigos. GET /api/paises/:codigo devuelve pares de localidad y región. Ambas rutas exigen sesión. `public/geografia.js` usa listas HTML nativas. loadPlaces descarta respuestas antiguas cuando cambia el país. suggestCities filtra por región y prefijo sin tildes y ofrece localidades en bloques de 100 al desplazarse. Cambiar país limpia región y ciudad. Cambiar región limpia la ciudad. El catálogo orienta la entrada, no valida domicilios. Datos de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://www.npmjs.com/package/cities.json), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se han seleccionado nombres, agrupado localidades y traducido regiones españolas.
-
-## Operaciones de la entrega final
-
-| Operación | Resultado |
-|---|---|
-| POST /api/activos/:id/verificar | Registra la revisión de un equipo propio sin archivar. |
-| GET /api/archivados | Lista los equipos archivados de la sesión. |
-| POST /api/activos/:id/restaurar | Recupera la ficha propia con el mismo identificador. |
-
-Las columnas creado_en, modificado_en y verificado_en son TIMESTAMPTZ. Para registros anteriores se recuperan las fechas disponibles en el historial. Las desconocidas quedan sin asignar. La IP admite NULL. Las descargas de inventario y preparación usan UTF-8 con BOM.
-
-Las escrituras exigen Origin del mismo sitio. En Render se utiliza RENDER_EXTERNAL_URL. En otra instalación detrás de un proxy hay que conservar el host y protocolo externos. El límite por dirección de origen es de 10 accesos fallidos y 40 registros por 15 minutos. Los contadores son por proceso y se reinician al reiniciar el servicio. Una misma salida a Internet puede agrupar a varios alumnos.
+La regresión final de CI tiene 81 pruebas (10 cliente, 33 servidor, 7 integración, 31 Playwright); la ejecución local de 82 agrega la prueba de recuperación. La base de datos de Render gratuita caduca a los 30 días; el servicio y la base de producción continúan pendientes de verificación. Véase [README](../README.md#render-y-ciclo-de-vida-de-postgresql) y [estado del proyecto](ESTADO_PROYECTO.md).

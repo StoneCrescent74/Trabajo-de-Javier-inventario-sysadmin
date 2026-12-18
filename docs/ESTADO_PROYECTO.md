@@ -410,3 +410,16 @@ El defecto de sincronización de roles quedó corregido. Las API sin sesión dev
 80 pruebas únicas de regresión aprobadas (10 cliente, 32 servidor, 6 integración, 1 recuperación, 31 Playwright), ninguna fallida u omitida. Una prueba independiente de medición y capturas aprobada; se repitió la prueba de sincronización de permisos tras añadir las capturas y una comprobación adicional de 403 estable. Los intentos iniciales de medición se corrigieron porque la navegación por fragmento conservaba el inventario anterior.
 
 Evidencias en ../../outputs/fase-8-3, incluyendo rendimiento.json, capturas por pantalla y resolución, PDF A4 y permisos-antes.png / permisos-despues.png. Las bases ficticias se conservan. Se detiene la subfase 8.3 y queda pendiente la 8.4.
+
+## Subfase 8.4 — auditoría final y correcciones puntuales
+
+Se trabajó sobre fase-8-auditoria a partir de 6e2eedb. El informe consolidado está en docs/AUDITORIA_FASE_8.md e incluye hallazgos, riesgos, resultados, rendimiento, restauración y comandos de publicación futura.
+
+- Seguridad: configuración explícita de redes de proxy de confianza en producción (TRUSTED_PROXY_CIDRS), desactivada por defecto. Se conservan cookies Secure en producción y se comprobó la regeneración de sesión, cookies locales y rate limit con X-Forwarded-For falsificado. La configuración de red real se debe comprobar en el despliegue autorizado. Se revisó innerHTML y el historial de Git por patrones de secretos sin detectar credenciales reales.
+- PostgreSQL: se comprobó el código único por organización, series genéricas repetibles, normalización de series fiables y separación de organizaciones. Se conserva el esquema y los controles vigentes de nombres e IP.
+- Interfaz: Ficha y Editar visibles según rol, menú de acciones secundarias, tamaños de página 12/25/50/100, filtros avanzados, ubicación y RAM separadas. Nueva ficha presenta campos obligatorios, selección de tipo sin preselección y reutilización de ubicaciones existentes. Importar datos concentra los dos mecanismos previos. Se aclara el criterio de IVA del presupuesto.
+- Permisos: al cambiar de rol se conserva transitoriamente el borrador de edición de un activo consultable en la misma organización y cuenta. Se bloquea el guardado y se muestra aviso si el nuevo rol es Lector. La API sigue verificando los permisos.
+- Pruebas reales: 10 cliente, 33 servidor, 7 integración (repetida con el caso nuevo), 1 recuperación y 31 Playwright. Total de 82 aprobadas, 0 fallidas, 0 omitidas. Se usaron PostgreSQL 16.16 local y Chromium. Las limitaciones de Firefox y WebKit siguen documentadas.
+- Evidencias: ../../outputs/fase-8-4. Se conserva el historial y se prepara el bundle completo.
+
+Fase 8 cerrada. La Fase 9 requiere autorización expresa. Main y Render permanecen sin cambios.

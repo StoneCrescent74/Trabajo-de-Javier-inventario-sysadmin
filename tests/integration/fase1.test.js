@@ -388,4 +388,33 @@ test('migración y permisos de organización', async t => {
     assert.match(await request(plan,'GET',null,reader).then(r=>r.text()),/Lote Ñ/);
     assert.doesNotMatch(await request(plan,'GET',null,adminB).then(r=>r.text()),/Lote Ñ/);
   });
+  await t.test('permisos vigentes en sesiones abiertas y aislamiento de rutas',async()=>{
+    const readerId=members.find(m=>m.rol==='Lector').id;
+    const assetId=row.id;
+    const csv='Equipo;Tipo de equipo;Sistema operativo;Estado operativo\nNuevo;PC;Linux;Activo';
+    const bulk=()=>fetch(origin+'/api/lotes/revisar',{method:'POST',body:csv,
+      headers:{Origin:origin,cookie:reader,'Content-Type':'text/csv'}});
+    assert.equal((await bulk()).status,403);
+    assert.equal((await request('/api/importaciones/equipo/previsualizar','POST',{},reader)).status,403);
+    assert.equal((await request('/api/usuarios/'+readerId,'PATCH',{rol:'Tecnico'},adminA)).status,204);
+    assert.equal((await request('/api/me','GET',null,reader).then(r=>r.json())).rol,'Tecnico');
+    assert.equal((await bulk()).status,200);
+    assert.equal((await request('/api/usuarios/'+readerId,'PATCH',{rol:'Lector'},adminA)).status,204);
+    assert.equal((await bulk()).status,403);
+    assert.equal((await request('/api/activos/'+assetId+'/restaurar','POST',null,reader)).status,403);
+    assert.equal((await request('/api/activos/'+assetId+'/restaurar','POST',null,technician)).status,403);
+    assert.equal((await request('/api/activos/'+assetId+'/historial','GET',null,adminB).then(r=>r.json())).length,0);
+    assert.equal((await request('/api/activos/'+assetId+'/historial','GET',null,reader)).status,200);
+    assert.equal((await request('/api/auditoria','GET',null,reader)).status,403);
+    for(const path of ['/api/activos/exportar','/api/exportaciones/resumen.json','/etiquetas?ids='+assetId,'/q/'+assetId]){
+      const foreign=await request(path,'GET',null,adminB);
+      if(path.includes('exportar') || path.includes('resumen')) assert.doesNotMatch(await foreign.text(),/PC 2/);
+      else assert.equal(foreign.status,404);
+      assert.equal((await request(path,'GET',null,reader)).status,path.startsWith('/q/')?302:200);
+    }
+    assert.equal((await request('/api/activos/'+assetId,'DELETE',null,adminA)).status,204);
+    assert.equal((await request('/api/activos/'+assetId+'/restaurar','POST',null,reader)).status,403);
+    assert.equal((await request('/api/activos/'+assetId+'/restaurar','POST',null,adminB)).status,404);
+    assert.equal((await request('/api/activos/'+assetId+'/restaurar','POST',null,adminA)).status,204);
+  });
 });

@@ -12,7 +12,7 @@ const { installImportRoutes, confirmImportCreation } = require('./import-routes'
 const { installLocationRoutes } = require('./locations');
 const { installOperationsRoutes } = require('./operations-routes');
 const { installClassroomRoutes } = require('./classroom-routes');
-const { roles, can, validSecret } = require('./security');
+const { roles, can, validSecret, trustedProxyNetworks } = require('./security');
 const { withOrganization, createOrganization } = require('./organization');
 
 const app = express();
@@ -28,9 +28,8 @@ if (!validSecret(config.SESSION_SECRET)) {
   throw new Error('SESSION_SECRET debe tener al menos 32 caracteres y no ser un marcador.');
 }
 
-if (isProduction) {
-  app.set('trust proxy', 1);
-}
+// Trust forwarded headers only from explicitly configured proxy networks.
+if (isProduction) app.set('trust proxy',trustedProxyNetworks(process.env.TRUSTED_PROXY_CIDRS));
 
 app.get('/papaparse.js', (req, res) => res.sendFile(require.resolve('papaparse/papaparse.min.js')));
 app.use(express.static(publicDirectory));

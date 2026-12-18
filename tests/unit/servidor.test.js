@@ -292,3 +292,10 @@ describe('estimación y revisión de activos',()=>{
     expect(report).toContain('&#124;');
   });
 });
+
+it('solo confía en proxies configurados con IP y prefijos válidos',()=>{
+  expect(security.trustedProxyNetworks('')).toBe(false);
+  expect(security.trustedProxyNetworks('192.0.2.10,2001:db8::/64')).toEqual(['192.0.2.10','2001:db8::/64']);
+  for(const value of ['true','1','0.0.0.0/0','::/0','192.0.2.1/33','10.0.0.1/','10.0.0.1,'])
+    expect(()=>security.trustedProxyNetworks(value)).toThrow();
+});

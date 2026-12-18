@@ -446,4 +446,14 @@ test('migración y permisos de organización', async t => {
     assert.ok(history.some(h=>h.accion==='verificacion'));
     assert.deepEqual(await request('/api/activos/'+equipment.id+'/historial','GET',null,adminB).then(r=>r.json()),[]);
   });
+  await t.test('identificadores de inventario y series por organización',async()=>{
+    const fixture={...asset,nombre:'Identidad A',direccion_ip:'',codigo_inventario:'AUD-84',serie:'System Serial Number'};
+    const create=(body,account=adminA)=>request('/api/activos','POST',body,account);
+    assert.equal((await create(fixture)).status,201);
+    assert.equal((await create({...fixture,nombre:'Identidad B',codigo_inventario:'aud-84'})).status,409);
+    assert.equal((await create({...fixture,nombre:'Identidad B',codigo_inventario:'AUD-85'})).status,201);
+    assert.equal((await create(fixture,adminB)).status,201);
+    assert.equal((await create({...fixture,nombre:'Identidad fiable',codigo_inventario:'AUD-86',serie:'AUD-SN-123'})).status,201);
+    assert.equal((await create({...fixture,nombre:'Identidad duplicada',codigo_inventario:'AUD-87',serie:'aud sn 123'})).status,409);
+  });
 });

@@ -388,3 +388,25 @@ Las pruebas existentes verifican asignaciones simultáneas al mismo puesto y tra
 La integración cuenta el caso principal y cinco subpruebas. Se ejecutó la suite con Vitest 5.1.2 y Chrome local. No se detectaron defectos de integridad en estos escenarios. Se añadieron pruebas sin modificar el esquema ni datos existentes.
 
 Quedan para la subfase 8.3 el rendimiento, la auditoría visual y la actualización de permisos visibles. No se ha desplegado ni modificado main.
+
+## Subfase 8.3 — rendimiento, interfaz y permisos
+
+Rama fase-8-auditoria desde fe85997. Se utilizó PostgreSQL 16 local, una organización ficticia nueva con 100, 500 y 1000 activos y Chromium. Cinco mediciones por escenario, mediana en milisegundos.
+
+| Activos | Dashboard | Inventario | Búsqueda | Filtro | Paginación | Comparador | CSV |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 78 | 66 | 50 | 44 | 113 | 5 | 7 |
+| 500 | 183 | 150 | 144 | 126 | 176 | 9 | 10 |
+| 1000 | 297 | 253 | 250 | 229 | 267 | 10 | 17 |
+
+Dashboard e inventario incluyen navegación y espera de contenido. Búsqueda, filtro y paginación incluyen aplicación y vuelta al estado inicial. Comparador e informe miden la petición y consumo de respuesta, sin renderizado ni descarga física. No se hallaron demoras relevantes en estas condiciones locales. El crecimiento de la renderización completa sigue siendo una limitación para volúmenes superiores. El escenario utiliza ubicaciones sin plano; no representa la carga máxima de un plano configurado.
+
+Se comprobó la anchura global y capturaron cinco pantallas en 1920×1080, 1366×768, 1280×720, 768×1024, 390×844 y 360×800. Las pruebas anteriores cubren navegación de teclado, formulario, plano, estados vacíos, QR y PDF A4. Se inspeccionaron capturas de escritorio y móvil. No se confirmaron defectos visuales adicionales que requieran modificar el diseño. Firefox instalado no se pudo iniciar mediante Playwright y WebKit no está instalado. No se contabilizan como ejecuciones aprobadas.
+
+El defecto de sincronización de roles quedó corregido. Las API sin sesión devuelven 401 y la navegación protegida conserva su flujo de login. Ante 403 el cliente consulta /api/me una vez para las peticiones simultáneas. Si cambia el rol o la organización recarga la interfaz, sin repetir la operación original. Si no cambia, conserva el resultado 403. La recarga descarta un borrador de edición abierto. Se actualizó una expectativa de integración de 302 a 401 por el nuevo contrato de API.
+
+### Pruebas y evidencias
+
+80 pruebas únicas de regresión aprobadas (10 cliente, 32 servidor, 6 integración, 1 recuperación, 31 Playwright), ninguna fallida u omitida. Una prueba independiente de medición y capturas aprobada; se repitió la prueba de sincronización de permisos tras añadir las capturas y una comprobación adicional de 403 estable. Los intentos iniciales de medición se corrigieron porque la navegación por fragmento conservaba el inventario anterior.
+
+Evidencias en ../../outputs/fase-8-3, incluyendo rendimiento.json, capturas por pantalla y resolución, PDF A4 y permisos-antes.png / permisos-despues.png. Las bases ficticias se conservan. Se detiene la subfase 8.3 y queda pendiente la 8.4.

@@ -417,4 +417,33 @@ test('migración y permisos de organización', async t => {
     assert.equal((await request('/api/activos/'+assetId+'/restaurar','POST',null,adminB)).status,404);
     assert.equal((await request('/api/activos/'+assetId+'/restaurar','POST',null,adminA)).status,204);
   });
+  await t.test('ediciones y plazas concurrentes y reversión del lote',async()=>{
+    const current=await byName('Lote Ñ');
+    const edit=notes=>request('/api/activos/'+current.id,'PUT',{...asset,nombre:current.nombre,
+      direccion_ip:'',version:current.version,notas:notes},technician);
+    const edits=await Promise.all([edit('Primera'),edit('Segunda')]);
+    assert.deepEqual(edits.map(r=>r.status).sort(),[200,409]);
+    const oneSeat=await ops('/licencias','POST',{...license,nombre:'Una plaza',plazas:1}).then(r=>r.json());
+    const reserve=id=>ops('/licencias/'+oneSeat.id+'/asignaciones','POST',{activo_id:id});
+    const reservations=await Promise.all([reserve(current.id),reserve(host.id)]);
+    assert.deepEqual(reservations.map(r=>r.status).sort(),[201,409]);
+    const before=await byName(current.nombre);
+    const invalid=await move({equipos:[to(before,firstRoom,2),to(await byName('Tercero'),foreignRoom,1)]});
+    assert.equal(invalid.status,409);
+    assert.deepEqual(await byName(current.nombre),before);
+  });
+  await t.test('recorrido completo de alta, ubicación, verificación e informe',async()=>{
+    const created=await request('/api/activos','POST',{...asset,nombre:'Golden Path',direccion_ip:''},technician);
+    assert.equal(created.status,201);
+    const equipment=await created.json();
+    const location=await makeRoom({espacio:'Aula Golden',filas:1,columnas:1,primer_puesto:1});
+    assert.equal((await move({equipos:[to(equipment,location,1)]})).status,200);
+    assert.equal((await request('/api/activos/'+equipment.id+'/verificar','POST',null,technician)).status,204);
+    const report=await request('/api/exportaciones/filtrados?identity=Golden%20Path','GET',null,reader);
+    assert.equal(parseReport(await report.text())[0].Equipo,'Golden Path');
+    const history=await request('/api/activos/'+equipment.id+'/historial','GET',null,reader).then(r=>r.json());
+    assert.ok(history.some(h=>h.accion==='traslado'));
+    assert.ok(history.some(h=>h.accion==='verificacion'));
+    assert.deepEqual(await request('/api/activos/'+equipment.id+'/historial','GET',null,adminB).then(r=>r.json()),[]);
+  });
 });

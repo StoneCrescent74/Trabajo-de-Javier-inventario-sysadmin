@@ -811,6 +811,29 @@ test('fase 7 · presupuesto parcial, sustitución única y CSV exacto',async({pa
   await evidence(page,'presupuesto','#budget');
 });
 
+test('sincroniza permisos tras degradar una sesión abierta',async({page,browser,baseURL})=>{
+  await registerAndLogin(page,uniqueEmail('roles'));
+  const email=uniqueEmail('tecnico');
+  const headers={Origin:baseURL};
+  await page.request.post('/api/usuarios',{headers,data:{email,password,rol:'Tecnico'}});
+  const members=await page.request.get('/api/usuarios').then(r=>r.json());
+  const context=await browser.newContext();
+  try {
+    const tech=await context.newPage();
+    await tech.goto(baseURL+'/login');
+    await login(tech,email);
+    await expect(tech.locator('[data-write]').first()).toBeVisible();
+    if(process.env.EVIDENCIAS_7) await tech.screenshot({path:process.env.EVIDENCIAS_7+'/permisos-antes.png'});
+    await page.request.patch('/api/usuarios/'+members.find(m=>m.email===email).id,{headers,data:{rol:'Lector'}});
+    await tech.evaluate(()=>fetch('/api/lotes/plantilla'));
+    await expect(tech.locator('#identity')).toContainText('Lector');
+    await expect(tech.locator('[data-write]').first()).toBeHidden();
+    if(process.env.EVIDENCIAS_7) await tech.screenshot({path:process.env.EVIDENCIAS_7+'/permisos-despues.png'});
+    const result=await tech.evaluate(async()=>{const r=await fetch('/api/lotes/plantilla');return r.status;});
+    expect(result).toBe(403);
+  } finally {await context.close();}
+});
+
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {
   const post=origin=>page.request.post('/login',{headers:{Origin:origin},form:{email:'nobody@example.test',password:'incorrecta'},maxRedirects:0});
   expect((await post('https://otro.example')).status()).toBe(403);

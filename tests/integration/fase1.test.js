@@ -374,7 +374,7 @@ test('migración y permisos de organización', async t => {
     assert.equal((await request('/api/presupuesto/csv','POST',body,reader)).status,200);
     for(const format of ['md','json']){
       const path='/api/exportaciones/resumen.'+format+'?identity=Lote';
-      assert.equal((await request(path)).status,302);
+      assert.equal((await request(path)).status,401);
       const text=await request(path,'GET',null,reader).then(r=>r.text());
       assert.match(text,/Lote Ñ/);
       assert.doesNotMatch(text,/usuario_id|hash|token|Host|Tercero/);

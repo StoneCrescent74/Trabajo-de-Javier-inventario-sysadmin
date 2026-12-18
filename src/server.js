@@ -149,7 +149,10 @@ app.post('/login', loginLimit, async (request, response, next) => {
 
 function requireAuthentication(request, response, next) {
   response.set('Cache-Control', 'private, no-store');
-  if (!request.session.userId) return response.redirect('/login');
+  if (!request.session.userId) {
+    if (request.path.startsWith('/api/')) return response.status(401).json({error:'Inicia sesión de nuevo.'});
+    return response.redirect('/login');
+  }
   return next();
 }
 

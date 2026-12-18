@@ -11,11 +11,15 @@
     "db:test:init": "node src/test-db-init.js",
     "test:cliente": "vitest run tests/unit/cliente.test.js",
     "test:servidor": "vitest run tests/unit/servidor.test.js",
-    "test:e2e": "npm run db:test:init && playwright test"
+    "test:e2e": "npm run db:test:init && playwright test",
+    "test:integracion": "node --test tests/integration/fase1.test.js",
+    "test:recuperacion": "node --test tests/integration/recuperacion.test.js",
+    "demo:seed": "node scripts/seed-demo.js"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
-    "vitest": "3.2.4"
+    "jsqr": "1.4.0",
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -27,6 +31,7 @@
     "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
     "papaparse": "^5.7.2",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "qrcode": "1.5.4"
   }
 }

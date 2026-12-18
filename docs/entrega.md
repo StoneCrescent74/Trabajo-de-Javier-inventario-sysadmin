@@ -1,6 +1,6 @@
 # Inventario SysAdmin · Guía de la entrega
 
-[Acceder a la aplicación](https://inventario-sysadmin-asir.onrender.com/login) · [Rama publicada](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/main)
+[Demostración local](DEMOSTRACION.md) · [Rama publicada](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/fase-9-documentacion)
 
 ## Navegación
 
@@ -45,7 +45,7 @@ bash scripts/restaurar.sh /ruta/privada/inventario-XXXXXXXX.dump ensayo_asir
 
 Sustituid la ruta por la que imprime el primer comando. Conservad el fichero .sha256 junto al volcado en su ruta original. El segundo comando exige permisos de creación y un nombre nuevo con prefijo ensayo_. Se detiene si ya existe. Comprobad los recuentos, las fichas y los eventos antes de usar la copia. Las sesiones no se restauran. Proteged el volcado porque contiene las cuentas y sus hashes. Guardad una segunda copia cifrada fuera del equipo.
 
-El servicio de Render usa una base independiente con conexión privada. Para un volcado completo allí hace falta ejecutar la copia desde una conexión autorizada a esa base. Los CSV y un respaldo de fichas de una cuenta no contienen todas las tablas. La base gratuita caduca a los 30 días. Consultad la fecha exacta en Render y mantened lista una instalación local antes de la defensa.
+Producción pendiente de verificación. Para la defensa, usad PostgreSQL local. El CSV de inventario solo incluye fichas. Para recuperar todas las tablas y sus relaciones, necesitáis una copia completa de la base.
 
 ## Comprobaciones
 

@@ -162,7 +162,7 @@ PostgreSQL debe estar iniciado y `DATABASE_URL` debe estar configurada. La prueb
 
 ## Despliegue previsto en Render
 
-El repositorio todavía no define una configuración automática de Render ni empaqueta la aplicación en un contenedor. Un despliegue previsto sería:
+Producción pendiente de verificación. El archivo `render.yaml` describe una configuración prevista. Antes de usarla se requiere autorización y revisar la base de datos elegida. No activar PostgreSQL gratuito de Render.
 
 1. Crear una base PostgreSQL y un servicio web Node.js en Render, conectados al mismo proyecto.
 2. Configurar **Build Command** como `npm ci` y **Start Command** como `npm run db:init && npm start`.

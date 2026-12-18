@@ -1,3 +1,21 @@
+CREATE TABLE IF NOT EXISTS usuarios (
+  id serial PRIMARY KEY, email text NOT NULL UNIQUE, password_hash text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS "session" (
+  sid varchar NOT NULL COLLATE "default", sess json NOT NULL,
+  expire timestamp(6) NOT NULL, CONSTRAINT session_pkey PRIMARY KEY (sid)
+);
+CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session"(expire);
+CREATE TABLE IF NOT EXISTS activos (
+  id serial PRIMARY KEY,
+  usuario_id integer NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  nombre text NOT NULL,
+  tipo text NOT NULL CHECK (tipo IN ('Servidor','Máquina virtual')),
+  direccion_ip inet NOT NULL,
+  sistema_operativo text NOT NULL,
+  estado text NOT NULL CHECK (estado IN ('Activo','En mantenimiento','Baja'))
+);
+CREATE INDEX IF NOT EXISTS idx_activos_usuario_id ON activos(usuario_id);
 ALTER TABLE activos DROP CONSTRAINT IF EXISTS activos_tipo_check;
 ALTER TABLE activos ADD CONSTRAINT activos_tipo_check
   CHECK (tipo IN ('Servidor','Máquina virtual','PC','Portátil')),

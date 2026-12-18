@@ -3,28 +3,126 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Mi inventario | Inventario SysAdmin</title>
+    <title>Panel principal | Inventario SysAdmin</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/asset-filters.js" defer></script>
     <script defer src="/geografia.js"></script>
     <script defer src="/preparacion.js"></script>
+    <script src="/session-sync.js" defer></script>
     <script src="/inventario.js" defer></script>
     <script defer src="/papaparse.js"></script>
     <script defer src="/asistente.js"></script>
     <script defer src="/panel.js"></script>
+    <script defer src="/administracion.js"></script>
+    <script defer src="/ubicaciones.js"></script>
+    <script defer src="/comparacion.js"></script>
+    <script defer src="/operaciones.js"></script>
+    <script defer src="/importaciones.js"></script>
+    <script defer src="/operation-filters.js"></script>
+    <script defer src="/dashboard.js"></script>
+    <script defer src="/navigation.js"></script>
+    <script defer src="/lotes.js"></script>
+    <script defer src="/informes.js"></script>
   </head>
   <body>
-    <main class="inventory-main">
-      <header class="inventory-header">
-        <h1>Mi inventario</h1>
-        <form class="logout-form" action="/logout" method="post">
-          <button type="submit">Cerrar sesión</button>
-        </form>
-      </header>
+    <aside id="sidebar" hidden>
+      <div class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2874eb"/><path stroke="white" fill="none" stroke-width="2" d="M7 8h18v6H7zM7 18h18v6H7zM10 11h3m-3 10h3"/></svg>Inventario SysAdmin</div>
+      <nav class="tabs" aria-label="Secciones del inventario"><small>General</small>
+        <a href="#panel"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Panel principal</a>
+        <a href="#equipos"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM12 17v4M7 21h10"/></svg>Equipos</a>
+        <a href="#ficha" hidden data-write><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Nueva ficha</a>
+        <a href="#ubicaciones"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1116 0c0 5-8 13-8 13zM9 9a3 3 0 106 0 3 3 0 10-6 0"/></svg>Ubicaciones</a>
+        <a href="#informe"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-6m5 6V5m5 11v-3"/></svg>Preparación</a>
+<small>Gestión</small>
+        <a href="#operaciones"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4a6 6 0 00-6 8l-6 6 4 4 6-6a6 6 0 008-7l-4 4-4-4 4-5z"/></svg>Mantenimiento</a>
+        <a href="#licencias"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18v13H3zM3 10h18M6 15h4"/></svg>Licencias</a>
+        <a href="#certificados"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v14H5zM8 7h8M8 11h5M9 17v5l3-2 3 2v-5"/></svg>Certificados</a>
+        <a href="#garantias"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l9 4v6q0 5-9 10-9-5-9-10V6zM8 12l3 3 5-6"/></svg>Garantías</a>
+        <a href="#avisos"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18h18l-2-4V9A7 7 0 005 9v5zM10 21h4"/></svg>Avisos internos</a>
+        <a href="#costes"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6A9 9 0 1020 18M2 10h13M2 14h13"/></svg>Costes</a>
+<small>Herramientas</small>
+        <a href="#importar" hidden data-write><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M3 15v6h18v-6"/></svg>Importar datos</a>
+        <a href="#informes"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v13M7 11l5 5 5-5M3 15v6h18v-6"/></svg>Informes CSV</a>
+        <a href="#archivo" hidden data-admin><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20v5H2zM4 9v12h16V9M9 13h6"/></svg>Archivo</a>
+        <a href="#administracion" hidden data-admin><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21v-2a7 6 0 0114 0v2M6 7a4 4 0 108 0 4 4 0 10-8 0M18 5q6 4 0 7m1 3q3 1 3 6"/></svg>Administración</a>
+</nav>
+      <form class="logout-form" action="/logout" method="post"><button>Cerrar sesión</button></form>
+    </aside>
+    <header class="top">
+      <button id="menu" aria-label="Menú principal" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <form id="global" role="search"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3a7 7 0 100 14 7 7 0 100-14M15 15l6 6"/></svg><input type="search" aria-label="Buscar por nombre o IP" placeholder="Buscar equipo o IP…" maxlength="120"></form>
+      <div id="identity" role="status"></div>
+            <button id="launcher" disabled aria-label="Asistente de inventario" aria-controls="bot" aria-expanded="false" title="Asistente de inventario">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13a6 6 0 0 1-6 6H9l-6 3V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6z"/><path d="M8 9h8m-8 4h5"/></svg>
+      </button>
 
-      <nav class="tabs" aria-label="Secciones del inventario"><a href="#equipos">Equipos</a><a href="#ficha">Nueva ficha</a><a href="#informe">Preparación</a><a href="#archivo">Archivo</a></nav>
-      <div id="metrics"></div>
+    </header>
+    <main class="inventory-main" tabindex="-1">
+      <p id="startup" role="status">Cargando inventario…</p>
+      <section hidden id="panel">
+        <div class="heading"><h1>Panel principal</h1><span id="today"></span></div>
+        <div id="quick-links" class="toolbar"></div>
+        <div id="dashboard" aria-live="polite"></div>
+      </section>
       <section hidden id="informe">
+        <h2>Comparar aulas</h2>
+        <div class="toolbar">
+          <label>Perfil guardado <select id="comparison-profiles"><option value="">Sin perfil</option></select></label>
+          <button type="button" id="comparison-demo">Cargar caso ASIR</button>
+        </div>
+        <form id="comparison-form">
+          <div class="details-grid">
+            <label>Puestos solicitados<input type="number" name="puestos" min="1" max="900" required></label>
+            <label>RAM mínima (GB)<input type="number" name="ram" min="0" max="999999999"></label>
+            <label>Capacidad total mínima (GB)<input type="number" name="total" min="0" max="999999999"></label>
+            <label>Espacio libre mínimo (GB)<input type="number" name="libre" min="0" max="999999999"></label>
+            <label>Tipo de almacenamiento<select name="tipo"><option value="">Cualquiera</option><option>HDD</option><option>SSD SATA</option><option>SSD NVMe</option><option>Otro</option></select></label>
+            <label>Virtualización<select name="virtualizacion"><option value="">Sin requisito</option><option value="compatible">Compatible</option><option value="habilitada">Habilitada</option></select></label>
+            <label>Vigencia de verificación (días)<input type="number" name="dias" min="1" max="3650" value="90" required></label>
+            <label>Programas y versiones mínimas (opcional)
+              <textarea name="programas" maxlength="4500" placeholder="VirtualBox&#10;LibreOffice | 7.10"></textarea>
+            </label>
+          </div>
+          <small>Escribe un programa por línea. Para exigir una versión mínima, añade « | » y una versión numérica.</small>
+          <div class="toolbar">
+            <button type="submit">Comparar aulas</button>
+            <button type="button" id="comparison-clear">Limpiar requisitos</button>
+            <button type="button" id="comparison-export" disabled>Descargar comparación CSV</button>
+          </div>
+        </form>
+        <div id="comparison-save" class="toolbar" hidden>
+          <label>Nombre del perfil <input id="comparison-name" maxlength="100"></label>
+          <button type="button" id="comparison-create">Guardar perfil nuevo</button>
+          <button type="button" id="comparison-update" disabled>Actualizar perfil</button>
+        </div>
+        <p id="comparison-feedback" role="status"></p>
+        <p>El porcentaje divide los puestos compatibles y disponibles entre los solicitados, con un máximo del 100 %. Se ordena por capacidad conocida, menos puestos faltantes, menos equipos con cambios, menos pendientes y más puestos compatibles.</p>
+        <p id="comparison-summary" aria-live="polite"></p>
+        <div id="comparison-table" class="table-scroll" hidden>
+          <table>
+            <thead><tr><th>Aula</th><th>Capacidad</th><th>Solicitados</th><th>Compatibles y disponibles</th><th>Faltan</th><th>Cumplimiento</th><th>Pendientes</th><th>Equipos con cambios</th></tr></thead>
+            <tbody id="comparison-results"></tbody>
+          </table>
+        </div>
+        <details id="budget" hidden>
+          <summary>Presupuesto orientativo por ubicación</summary>
+          <p>Precio por equipo físico activo de toda la ubicación, con o sin puesto. Una intervención por categoría y equipo. El paquete de software incluye todas las aplicaciones solicitadas. Deja en blanco los precios desconocidos. Introduce importes con el criterio de IVA que corresponda. El cálculo suma los precios introducidos sin añadir ni descontar IVA.</p>
+          <form id="budget-form">
+            <div class="details-grid">
+              <label>Ubicación del presupuesto<select id="budget-room" required></select></label>
+              <label>Ampliación RAM (€)<input name="precio_ram" inputmode="decimal"></label>
+              <label>Disco o SSD (€)<input name="disco" inputmode="decimal"></label>
+              <label>Liberar espacio (€)<input name="espacio" inputmode="decimal"></label>
+              <label>Paquete de software (€)<input name="precio_software" inputmode="decimal"></label>
+              <label>Configurar virtualización (€)<input name="precio_virtualizacion" inputmode="decimal"></label>
+            </div>
+            <div class="toolbar"><button>Calcular presupuesto</button><button type="button" id="budget-csv" hidden>Presupuesto CSV</button></div>
+          </form>
+          <p id="budget-note" role="status"></p><div id="budget-lines"></div>
+          <small>Estimación independiente del mantenimiento real. Antes de comprar, comprueba la compatibilidad física y los requisitos de cada equipo.</small>
+        </details>
+        <hr>
+
         <h2>Preparación por aula o ubicación</h2>
         <p>Evalúa todo el destino, independientemente de los filtros. Solo los equipos activos con verificación vigente y requisitos acreditados pueden cumplir.</p>
         <form id="criteria" class="details-grid">
@@ -39,9 +137,71 @@
         <small>Un incumplimiento conocido tiene prioridad sobre los datos ausentes. La evaluación depende de lo registrado.</small>
       </section>
       <section hidden id="archivo"><h2>Equipos archivados</h2><div id="archived"></div></section>
-      <button id="launcher" aria-label="Asistente de inventario" aria-controls="bot" aria-expanded="false" title="Asistente de inventario">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13a6 6 0 0 1-6 6H9l-6 3V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6z"/><path d="M8 9h8m-8 4h5"/></svg>
-      </button>
+      <section hidden id="ubicaciones">
+        <h2>Ubicaciones y puestos</h2>
+        <div id="vacancies" hidden></div><p id="location-feedback" role="status"></p>
+        <label>Aula o ubicación <select id="location-choice"></select></label>
+        <p id="location-capacity"></p>
+        <ol id="location-grid" class="location-grid" aria-label="Plano de puestos"></ol>
+        <p id="location-unassigned"></p>
+        <form id="location-editor" hidden>
+          <h3>Configurar ubicación</h3>
+          <label><input name="nueva" type="checkbox"> Crear ubicación nueva</label>
+          <div class="details-grid">
+            <label>País<input name="pais" maxlength="120"></label>
+            <label>Región<input name="region" maxlength="120"></label>
+            <label>Localidad<input name="localidad" maxlength="120"></label>
+            <label>Edificio<input name="edificio" maxlength="120"></label>
+            <label>Planta<input name="planta" maxlength="120"></label>
+            <label>Aula o sala<input name="espacio" maxlength="120"></label>
+            <label>Filas<input name="filas" type="number" min="0" max="30" value="0" required></label>
+            <label>Columnas<input name="columnas" type="number" min="0" max="30" value="0" required></label>
+            <label>Primer número<input name="primer_puesto" type="number" min="0" max="9999" value="1" required></label>
+          </div>
+          <button>Guardar ubicación</button>
+        </form>
+        <form id="move-form" hidden>
+          <h3>Trasladar equipos</h3>
+          <div id="move-rows"></div>
+          <button type="button" id="move-add">Añadir otro equipo</button>
+          <label>Motivo <input name="motivo" maxlength="500"></label>
+          <button>Previsualizar</button>
+          <button type="button" id="move-confirm" disabled>Confirmar traslado</button>
+          <ul id="move-preview" aria-live="polite"></ul>
+        </form>
+      </section>
+      <section hidden id="operaciones">
+        <h2>Mantenimiento y vencimientos</h2>
+        <div class="toolbar" id="operations-tabs" aria-label="Consultas de mantenimiento">
+          <button type="button" data-view="intervenciones">Intervenciones</button>
+          <button type="button" data-view="licencias">Licencias</button>
+          <button type="button" data-view="certificados">Certificados manuales</button>
+          <button type="button" data-view="garantias">Garantías</button>
+          <button type="button" data-view="avisos">Avisos internos</button>
+          <button type="button" data-view="costes">Costes</button>
+        </div>
+        <p id="operations-feedback" role="status"></p>
+        <div id="operations-filters"></div>
+        <div id="operations-results"></div>
+        <dialog id="operations-dialog" aria-labelledby="operations-dialog-title">
+          <h3 id="operations-dialog-title"></h3>
+          <div id="operations-dialog-body"></div>
+          <form method="dialog"><button>Cerrar</button></form>
+        </dialog>
+      </section>
+      <section hidden id="administracion">
+        <h2>Administración de organización</h2>
+        <form id="org-form"><label>Nombre de organización <input name="nombre" required maxlength="120"></label><button>Guardar nombre</button></form>
+        <h3>Usuarios</h3><div id="members"></div>
+        <form id="member-form">
+          <label>Correo <input name="email" type="email" required></label>
+          <label>Contraseña inicial <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+          <label>Rol <select name="rol"><option>Lector</option><option>Tecnico</option><option>Administrador</option></select></label>
+          <button>Crear usuario</button>
+        </form>
+        <p id="admin-feedback" role="status"></p>
+        <h3>Auditoría de organización</h3><button type="button" id="audit-load">Consultar auditoría</button><button type="button" id="audit-more" hidden>Ver anteriores</button><pre id="audit-result"></pre>
+      </section>
       <aside id="bot" hidden aria-label="Asistente de inventario">
         <header><strong>Asistente de inventario</strong><button id="close-chat" aria-label="Cerrar asistente">×</button></header>
         <div class="chat-tools"><button id="attach">Abrir CSV</button><input hidden type="file" id="csv-file" accept=".csv"><button id="clear-chat">Reiniciar</button></div>
@@ -51,7 +211,7 @@
         <form id="ask"><input required maxlength="200" placeholder="Ej. buscar Firefox" aria-label="Pregunta al asistente" id="question"><button>Enviar</button></form>
         <small>CSV local con columna nombre · Máximo 1 MB</small>
       </aside>
-      <section class="asset-list" id="equipos" aria-labelledby="asset-list-title">
+      <section hidden class="asset-list" id="equipos" aria-labelledby="asset-list-title">
         <div class="asset-list-header">
           <h2 id="asset-list-title">Equipos</h2>
           <label for="status-filter">Estado</label>
@@ -62,25 +222,58 @@
             <option value="Baja">Baja</option>
           </select>
           <button id="export-assets" class="export-button" type="button">Descargar CSV</button>
+          <button id="export-filtered" type="button">Exportar resultados filtrados</button>
         </div>
+        <details id="reports"><summary>Informes especializados y formato CSV</summary>
+        <div class="toolbar">
+          <label>Informe CSV especializado <select id="specialized-report">
+            <option value="hardware">Inventario de hardware</option>
+            <option value="software">Software instalado</option>
+            <option value="verificacion">Pendientes de verificación</option>
+            <option value="garantias">Garantías</option>
+            <option value="caducidades">Alertas de caducidad</option>
+            <option value="intervenciones">Historial de intervenciones</option>
+            <option value="incompletos">Equipos sin ubicación o información incompleta</option>
+            <option value="licencias">Licencias</option>
+            <option value="certificados">Certificados</option>
+            <option value="costes-licencias">Distribución de costes de licencias</option>
+          </select></label>
+          <button id="export-specialized" type="button">Descargar informe</button>
+        </div>
+        <div class="toolbar" id="summary-downloads"><strong>Resumen con filtros activos</strong></div>
+        <small>«Descargar CSV» incluye el inventario completo sin archivar. Los CSV usan UTF-8 y separador de punto y coma.</small>
+        </details>
+        <p id="applied"></p><label>Registros por página <select id="asset-page-size"><option>12</option><option selected>25</option><option>50</option><option>100</option></select></label><button id="advanced" aria-controls="search" aria-expanded="false">Filtros avanzados</button>
         <div class="details-grid" id="search">
           <label>Nombre o IP<input name="identity"></label>
           <label>Filtrar por lugar<input name="location"></label>
           <label>Hardware o serie<input name="hardware"></label>
           <label>SO<input name="os"></label>
+          <label>RAM mínima (GB)<input name="ram" type="number" min="1"></label>
+          <label>Almacenamiento<input name="storage"></label>
+          <label>Número de serie<input name="serial"></label>
+          <label>Código de inventario<input name="code"></label>
           <label>Programa o versión<input name="software"></label>
         </div>
         <div class="toolbar">
           <label>Revisión a 90 días <select id="revision"><option value="">Todas</option><option>Pendientes</option><option>Sin verificar</option><option>Revisar</option><option>Vigente</option></select></label>
           <button id="clear" class="secondary-button">Limpiar filtros</button><span id="matches" role="status"></span>
+          <a id="labels" target="_blank" rel="noopener" hidden>Etiquetas QR</a>
         </div>
-        <p>El CSV incluye todos los equipos sin archivar.</p>
-        <details>
-          <summary>Distribución y comparación por ubicación</summary>
-          <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
-          <div id="rooms"></div>
+        <details id="renewal">
+          <summary>Planificar la renovación de equipos</summary>
+          <p>Revisa todos los equipos sin archivar de la organización. El fin de ciclo se calcula desde la compra. Es una fecha orientativa y no implica sustituir el equipo.</p>
+          <form id="renewal-form" class="details-grid">
+            <label>Antigüedad (años)<input type="number" name="edad" min="1" max="100" value="5" required></label>
+            <label>Ciclo previsto (años)<input type="number" name="ciclo" min="1" max="100" value="6" required></label>
+            <label>Antelación (días)<input type="number" name="dias" min="1" max="3650" value="90" required></label>
+            <label>Averías desde<input type="number" name="averias" min="1" max="100" value="2" required></label>
+            <label>Mantenimiento desde (€)<input name="coste" inputmode="decimal" placeholder="Sin umbral"></label>
+            <button>Revisar equipos</button>
+            <button type="button" id="renewal-csv" hidden>Renovación CSV</button>
+          </form>
+          <p role="status" id="renewal-note"></p><div id="renewal-results"></div>
         </details>
-        <dialog id="history" aria-label="Detalle del equipo"><form method="dialog"><button>Cerrar</button></form><h2></h2><pre></pre></dialog>
         <p id="list-feedback" class="feedback" role="status" aria-live="polite"></p>
         <div class="table-scroll">
           <table>
@@ -91,50 +284,84 @@
                 <th scope="col">Dirección IP</th>
                 <th scope="col">Sistema operativo</th>
                 <th scope="col">Estado</th>
-                <th>Ubicación y ficha</th>
+                <th>Ubicación</th><th>RAM (GB)</th><th>Hardware y software</th>
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody id="asset-rows">
-              <tr><td colspan="7">Cargando equipos...</td></tr>
+              <tr><td colspan="9">Cargando equipos...</td></tr>
             </tbody>
           </table>
         </div>
+        <details>
+          <summary>Distribución y comparación por ubicación</summary>
+          <p>Resultados filtrados. Cada barra indica el número de equipos. Debajo se agrupan configuraciones iguales.</p>
+          <div id="rooms"></div>
+        </details>
       </section>
       <section hidden id="ficha" class="inventory-tools" aria-labelledby="asset-form-title">
         <h2 id="asset-form-title">Ficha de equipo</h2>
-        <p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
-        <details id="import">
+        <p id="role-notice" role="status" hidden></p><p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <p id="import-link"><a href="#importar">Importar datos desde CSV o JSON</a></p><details id="bulk" hidden>
+          <summary>Importar varios equipos desde CSV</summary>
+          <p>UTF-8 · coma, punto y coma o tabulador · hasta 500 filas y 500 KB. Solo se crean equipos nuevos. Se omiten el ID y la verificación del inventario de origen.</p>
+          <a href="/api/lotes/plantilla" download>Descargar plantilla con ejemplos ficticios</a>
+          <label>Archivo CSV de equipos<input type="file" id="bulk-file" accept=".csv,text/csv"></label>
+          <p role="status" id="bulk-status"></p>
+          <div class="toolbar">
+            <button type="button" id="bulk-confirm" hidden>Importar filas válidas</button>
+            <button type="button" id="bulk-errors" hidden>Descargar errores CSV</button>
+          </div>
+          <div id="bulk-preview"></div>
+        </details>
+        <details id="import" hidden>
           <summary>Importar datos del equipo desde JSON</summary>
-          <p>Ejecuta el script en tu propio equipo. Elige el archivo y revisa los campos antes de guardar. La importación sustituye el borrador por un alta nueva.</p>
+          <p>Ejecuta el recolector en un equipo autorizado. Elige el JSON y revisa si corresponde a un alta o a una ficha existente.</p>
           <a download href="/recolectar-linux.sh">Linux</a> · <a download href="/recolectar-windows.ps1">Windows</a>
           <label>Archivo JSON<input type="file" id="json-file" accept=".json"></label>
+          <div id="import-review" hidden>
+            <p id="import-match" role="status"></p>
+            <div class="toolbar">
+              <label>Equipo existente <select id="import-target"></select></label>
+              <button type="button" id="import-recheck">Revisar ficha seleccionada</button>
+              <button type="button" id="import-discard">Descartar importación</button>
+            </div>
+            <div class="table-scroll" id="import-differences" hidden>
+              <table>
+                <thead><tr><th>Campo</th><th>Actual</th><th>Recopilado</th><th>Diferencia</th><th>Aplicar</th></tr></thead>
+                <tbody id="import-rows"></tbody>
+              </table>
+              <button type="button" id="import-confirm">Confirmar actualización</button>
+            </div>
+          </div>
         </details>
-        <form id="asset-form">
-          <label for="nombre">Nombre</label>
-          <input id="nombre" name="nombre" type="text" maxlength="120" required>
+        <form id="asset-form"><p>Obligatorios: nombre, tipo, sistema operativo y estado.</p>
+          <fieldset class="details-grid"><legend>Identificación, red y sistema operativo</legend>
+          <label for="nombre">Nombre
+          <input id="nombre" name="nombre" type="text" maxlength="120" required></label>
 
-          <label for="tipo">Tipo</label>
+          <label for="tipo">Tipo
           <select id="tipo" name="tipo" required>
-            <option>PC</option><option>Portátil</option><option selected value="Servidor">Servidor</option>
+            <option value="">Selecciona un tipo</option><option>PC</option><option>Portátil</option><option>Servidor</option>
             <option value="Máquina virtual">Máquina virtual</option>
-          </select>
+          </select></label>
 
-          <label for="direccion_ip">Dirección IP</label>
-          <input id="direccion_ip" name="direccion_ip" type="text" placeholder="Opcional · IPv4 o IPv6">
+          <label for="direccion_ip">Dirección IP
+          <input id="direccion_ip" name="direccion_ip" type="text" placeholder="Opcional · IPv4 o IPv6"></label>
 
-          <label for="sistema_operativo">Sistema operativo</label>
-          <input id="sistema_operativo" name="sistema_operativo" type="text" maxlength="120" required>
+          <label for="sistema_operativo">Sistema operativo
+          <input id="sistema_operativo" name="sistema_operativo" type="text" maxlength="120" required></label>
 
-          <label for="estado">Estado</label>
+          <label for="estado">Estado
           <select id="estado" name="estado" required>
             <option value="Activo">Activo</option>
             <option value="En mantenimiento">En mantenimiento</option>
             <option value="Baja">Baja</option>
-          </select>
+          </select></label>
 
+          </fieldset>
           <fieldset class="details-grid">
-            <legend>Ubicación · todos los campos son opcionales</legend>
+            <legend>Ubicación · todos los campos son opcionales</legend><label>Reutilizar ubicación<select id="reuse"><option value="">Elegir destino…</option></select></label>
             <label>País<input name="pais" data-options="paises" maxlength="120" placeholder="Ej. España" autocomplete="off"></label>
             <label>Comunidad o región<input name="region" data-options="regiones" maxlength="120" placeholder="Ej. Andalucía" autocomplete="off"></label>
             <label>Localidad<input name="localidad" data-options="localidades" maxlength="120" placeholder="Ej. Sevilla" autocomplete="off"></label>
@@ -143,21 +370,35 @@
             <datalist id="sites"></datalist>
             <label>Planta (opcional)<input name="planta" maxlength="120" placeholder="Ej. 2"></label>
             <label>Aula o sala (opcional)<input name="espacio" maxlength="120" placeholder="Ej. Laboratorio"></label>
-            <label>Reutilizar ubicación<select id="reuse"><option value="">Elegir destino…</option></select></label>
+
             <button type="button" class="secondary-button" id="clear-location">Vaciar ubicación</button>
             <small class="geo-note"><span id="geo-status" role="status"></span> Puedes escribir a mano. Datos adaptados de <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</small>
           </fieldset>
-          <fieldset class="details-grid"><legend>Hardware y software</legend>
+          <fieldset class="details-grid"><legend>Hardware</legend>
             <label>Marca<input name="marca" maxlength="120"></label>
             <label>Modelo<input name="modelo" maxlength="120"></label>
             <label>Número de serie<input name="serie" maxlength="120"></label>
             <label>Procesador<input name="procesador" maxlength="120"></label>
-            <label>RAM (GB)<input name="ram_gb" maxlength="120"></label>
+            <label>RAM (GB)<input name="ram_gb" inputmode="numeric" pattern="[1-9][0-9]{0,6}" title="Usa una cantidad entera positiva de hasta siete cifras"></label>
             <label>GPU<input name="gpu" maxlength="120"></label>
-            <label>Almacenamiento<input name="almacenamiento" maxlength="120"></label>
-            <label>Software · un programa | versión por línea
+            <label>Descripción de almacenamiento<input name="almacenamiento" maxlength="120"></label>
+            <label>Capacidad total de almacenamiento (GB)<input name="almacenamiento_total_gb" type="number" min="0" max="999999999"></label>
+            <label>Espacio libre de almacenamiento (GB)<input name="almacenamiento_libre_gb" type="number" min="0" max="999999999"></label>
+            <label>Tipo de almacenamiento<select name="almacenamiento_tipo"><option value="">Sin registrar</option><option>HDD</option><option>SSD SATA</option><option>SSD NVMe</option><option>Otro</option></select></label>
+            <label>Virtualización<select name="virtualizacion"><option value="">Sin registrar</option><option value="compatible">Compatible, habilitación sin verificar</option><option value="habilitada">Habilitada</option><option value="deshabilitada">Deshabilitada</option><option value="desconocida">Desconocida</option></select></label>
+            </fieldset><fieldset class="details-grid"><legend>Software instalado</legend><label class="wide">Software · un programa | versión por línea
               <textarea name="software" maxlength="8000" placeholder="Firefox | 128"></textarea>
             </label>
+          </fieldset>
+          <fieldset class="details-grid"><legend>Gestión del activo</legend>
+            <label>Código de inventario<input name="codigo_inventario" maxlength="120"></label>
+            <label>Responsable<input name="responsable" maxlength="120"></label>
+            <label>Entorno<select name="entorno"><option value="">Sin indicar</option><option>Producción</option><option>Pruebas</option><option>Desarrollo</option></select></label>
+            <label>Etiquetas<input name="etiquetas" maxlength="120"></label>
+            <label>Proveedor<input name="proveedor" maxlength="120"></label>
+            <label>Fecha de compra<input name="fecha_compra" type="date"></label>
+            <label>Fin de garantía<input name="fin_garantia" type="date"></label>
+            <label class="wide">Notas<textarea name="notas" maxlength="4000"></textarea></label>
           </fieldset>
           <div class="asset-form-actions">
             <button id="submit-asset" type="submit">Añadir equipo</button>
@@ -166,6 +407,7 @@
         </form>
       </section>
 
+        <dialog id="history" aria-label="Detalle del equipo"><form method="dialog"><button>Cerrar</button></form><h2></h2><div id="profile"></div><pre></pre></dialog>
     </main>
   </body>
 </html>

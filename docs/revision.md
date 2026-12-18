@@ -5,7 +5,7 @@
 
 **Proyecto de cuatro estudiantes de ASIR.** El profesor consideró demasiado básica la primera versión, que permitía registrar servidores y máquinas virtuales con nombre, IP, sistema operativo y estado. Pidió mayor utilidad para un administrador real y una defensa que demuestre comprensión del código. Queremos conservar la sencillez y justificar cada decisión.
 
-[Aplicación de demostración](https://inventario-sysadmin-asir.onrender.com/) · [Código de la rama ampliacion-asir](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/ampliacion-asir) · [Guía técnica](tecnica.md) · [Guion de defensa](defensa.md)
+[Demostración local](DEMOSTRACION.md) · [Código de la rama ampliacion-asir](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/ampliacion-asir) · [Guía técnica](tecnica.md) · [Guion de defensa](defensa.md)
 
 ## Qué decisión permite tomar
 
@@ -27,7 +27,7 @@ Un profesor pide un aula donde todo el alumnado pueda ejecutar máquinas virtual
 - Node.js y Express validan IP, tipos, estados, longitudes, RAM y el formato de software. Las consultas SQL son parametrizadas. El propietario se obtiene de la sesión, sin confiar en un identificador enviado por el navegador. Las contraseñas usan bcrypt. Hay sesiones PostgreSQL y cookies HttpOnly, SameSite=Lax y Secure en producción.
 - PostgreSQL relaciona usuarios, activos e historial. INET guarda la IP. Un disparador AFTER INSERT OR UPDATE guarda instantáneas JSONB de la fila anterior y posterior en la misma transacción. Si falla la escritura del historial, falla la modificación. Las claves de usuario y equipo permiten consultar el historial propio mediante JOIN.
 - El catálogo GeoNames se distribuye con cities.json. El servidor entrega las localidades del país seleccionado. El navegador filtra por región y por las primeras letras. La lista admite nombres fuera del catálogo. La aplicación almacena los nombres como texto.
-- Render ejecuta Express con una base PostgreSQL independiente de la local. El esquema se inicializa al arrancar. La rama de revisión es ampliacion-asir. Vitest comprueba funciones y Playwright recorre la aplicación con Chromium y PostgreSQL aislado. La prueba geográfica cubre sugerencias, persistencia, copia, edición, historial y exportación. Estas pruebas no miden carga, accesibilidad completa ni recuperación ante desastres.
+- El estado de producción en Render está pendiente de verificación. La rama de revisión es ampliacion-asir. Vitest comprueba funciones y Playwright recorre la aplicación con Chromium y PostgreSQL aislado. La prueba geográfica cubre sugerencias, persistencia, copia, edición, historial y exportación. Estas pruebas no miden carga, accesibilidad completa ni recuperación ante desastres.
 
 ## Autocrítica priorizada
 

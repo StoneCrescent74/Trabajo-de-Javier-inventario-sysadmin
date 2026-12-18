@@ -1,6 +1,6 @@
 # Inventario SysAdmin
 
-[Guía de uso, comprobaciones y recuperación de la entrega final](docs/entrega.md) · [Aplicación en Render](https://inventario-sysadmin-asir.onrender.com)
+[Demostración local para 2.º de ASIR](docs/DEMOSTRACION.md) · [Guía de la entrega](docs/entrega.md)
 
 [Resumen, autocrítica y preguntas para revisión externa](docs/revision.md)
 
@@ -148,16 +148,15 @@ También puedes ejecutar una sola E2E por su nombre, por ejemplo `npm run test:e
 
 ## Despliegue
 
-El despliegue en Render está pendiente, así que todavía no hay una URL pública. El procedimiento previsto es configurar `npm ci` como Build Command y `npm run db:init && npm start` como Start Command. Los pasos y las variables necesarias se describen en la [guía técnica](docs/tecnica.md#despliegue-previsto-en-render).
+**Producción pendiente de verificación.** Para la defensa en clase, usa la demostración local con PostgreSQL 16. La disponibilidad de Render y su conexión a la base de datos se comprobarán cuando se autorice el despliegue.
 
 ## Asistente local
 
 Tras actualizar dependencias con `npm ci`, abre **Asistente de inventario**. Consulta los equipos de tu cuenta o un CSV UTF-8 de hasta 1 MB con cabeceras como `nombre,ram_gb,espacio,estado`. Usa «resumen», «aula 101», «menos de 16 GB», «buscar Firefox», «en mantenimiento» o «cómo trasladar». El asistente usa reglas locales y muestra hasta 20 nombres por consulta. Consulta la [propuesta para el profesor](docs/propuesta-profesor.md).
 
-## Demostración en Render
 
-[Configurar la demo desde main](https://render.com/deploy?repo=https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/main)
+## Pruebas locales y GitHub Actions
 
-Revisa que ambos recursos indiquen Free antes de confirmar. El archivo render.yaml enlaza Express con una base PostgreSQL nueva en Frankfurt, genera la clave de sesión y deshabilita el acceso externo a la base. El inicio aplica el esquema. La comprobación de salud usa /login. Los cambios de main activan el despliegue.
+La última regresión local completa de la subfase 8.4 terminó con 82 pruebas aprobadas, incluidas las de recuperación de copias.
 
-Cuando el servicio esté Live, abre su URL HTTPS, crea una cuenta de prueba y usa datos ficticios. El registro es público y cada cuenta tiene un inventario independiente. Prueba a buscar por nombre o IP y a guardar una oficina sin aula. La demo no copia los datos locales. [La base gratuita caduca a los 30 días](https://render.com/docs/free). El CSV exporta fichas, sin cuentas ni historial.
+[GitHub Actions para esta rama](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/actions/workflows/ci.yml?query=branch%3Afase-9-documentacion) ejecuta las pruebas de cliente, servidor, integración y navegador con Chromium. La recuperación de copias se comprueba por separado en local. Consulta el resultado del commit que vayas a presentar.

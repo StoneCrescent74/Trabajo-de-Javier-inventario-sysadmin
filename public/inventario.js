@@ -7,6 +7,18 @@ const submitButton = document.querySelector('#submit-asset');
 const cancelEditButton = document.querySelector('#cancel-edit');
 const exportButton = document.querySelector('#export-assets');
 let editingAssetId = null;
+let editingVersion = null;
+let currentUser = null;
+const userReady = fetch('/api/me').then(async response => {
+  if (!response.ok || response.redirected) throw new Error('Inicia sesión de nuevo.');
+  currentUser = await response.json();
+  const org=document.createElement('strong');
+  org.textContent=currentUser.nombre;
+  document.querySelector('#identity').append(org,'Usuario #'+currentUser.usuario_id+' · '+currentUser.rol);
+  document.querySelectorAll('[data-write]').forEach(el=>el.hidden=currentUser.rol==='Lector');
+  document.querySelectorAll('[data-admin]').forEach(el=>el.hidden=currentUser.rol!=='Administrador');
+  return currentUser;
+});
 
 function setFormMessage(message) {
   formFeedback.textContent = message;
@@ -27,13 +39,23 @@ function createActionButton(label, action, className = '') {
   return button;
 }
 
+const selectedLabels=new Set();
+function updateLabels(){
+  const link=document.querySelector('#labels');
+  link.hidden=!selectedLabels.size;
+  link.href='/etiquetas?ids='+[...selectedLabels].join(',');
+  link.textContent='Etiquetas QR ('+selectedLabels.size+')';
+}
 function renderAssets(assets) {
+  const visibleIds=new Set(assets.map(a=>a.id));
+  for(const id of selectedLabels) if(!visibleIds.has(id)) selectedLabels.delete(id);
+  updateLabels();
   assetRows.replaceChildren();
 
   if (!assets.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 7;
+    cell.colSpan = 9;
     cell.textContent = 'No hay equipos que mostrar.';
     row.append(cell);
     assetRows.append(row);
@@ -48,23 +70,56 @@ function renderAssets(assets) {
     const row = document.createElement('tr');
     row.dataset.id = asset.id;
     appendCell(row, asset.nombre);
+    const check=document.createElement('input');
+    check.type='checkbox';
+    check.checked=selectedLabels.has(asset.id);
+    check.setAttribute('aria-label','Etiqueta QR de '+asset.nombre);
+    check.onchange=()=>{
+      if(check.checked && selectedLabels.size>=50){
+        check.checked=false;
+        listFeedback.textContent='Selecciona hasta 50 equipos por impresión.';
+        return;
+      }
+      if(check.checked) selectedLabels.add(asset.id);
+      else selectedLabels.delete(asset.id);
+      updateLabels();
+    };
+    row.cells[0].prepend(check,' ');
     appendCell(row, asset.tipo);
     appendCell(row, (asset.direccion_ip || 'Sin asignar') +
       (counts.get(asset.direccion_ip) > 1 ? ' · IP duplicada' : ''));
     appendCell(row, asset.sistema_operativo);
-    appendCell(row, asset.estado + ' · ' + revision(asset));
-    row.cells[4].className = asset.estado === 'Activo' ? 'positive' : 'warning';
-    appendCell(row, [roomName(asset), hardware(asset), asset.serie, asset.software].filter(Boolean).join('\n'));
+    const status = row.insertCell();
+    const verification = revision(asset);
+    for (const [label, value, icon, style] of [
+      ['Operativo', asset.estado, asset.estado === 'Activo' ? '●' : '■', asset.estado === 'Activo' ? 'positive' : 'negative'],
+      ['Verificación', verification, verification === 'Vigente' ? '✓' : '◷', verification === 'Vigente' ? 'positive' : 'warning'],
+    ]) {
+      const badge = document.createElement('span');
+      badge.className = 'asset-status ' + style;
+      badge.textContent = icon + ' ' + label + ' · ' + value;
+      status.append(badge);
+    }
+    appendCell(row,roomName(asset));
+    appendCell(row,asset.ram_gb ?? '—');
+    appendCell(row,[hardware({...asset,ram_gb:null}),asset.serie,asset.software].filter(Boolean).join('\n'));
 
     const actions = document.createElement('td');
     actions.className = 'actions';
     actions.append(
       createActionButton('Ficha', 'detail'),
-      createActionButton('Verificar', 'verify'),
-      createActionButton('Editar', 'edit'),
-      createActionButton('Historial', 'history'),
-      createActionButton('Eliminar', 'delete', 'delete-button'),
     );
+    if (currentUser?.rol !== 'Lector') actions.append(createActionButton('Editar', 'edit'));
+    const secondary=document.createElement('details');
+    secondary.className='secondary-actions';
+    const summary=document.createElement('summary');
+    summary.textContent='Más acciones';
+    summary.setAttribute('aria-label','Más acciones de '+asset.nombre);
+    secondary.append(summary);
+    if(currentUser?.rol!=='Lector') secondary.append(createActionButton('Verificar','verify'));
+    secondary.append(createActionButton('Historial','history'),createActionButton('Reparaciones','maintenance'));
+    if(currentUser?.rol==='Administrador') secondary.append(createActionButton('Archivar','delete','delete-button'));
+    actions.append(secondary);
     row.append(actions);
     assetRows.append(row);
   }
@@ -74,21 +129,27 @@ async function loadAssets() {
   listFeedback.textContent = '';
 
   try {
+    await userReady;
     const response = await fetch('/api/activos');
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'No se pudieron cargar los equipos.');
     inventory = result;
-    fillLocations();
+    await fillLocations();
     updatePanel();
     refresh();
   } catch (error) {
-    listFeedback.textContent = error.message;
+    listFeedback.textContent = 'No se pudieron cargar los equipos. Recarga la página.';
     assetRows.replaceChildren();
   }
 }
 
 function resetAssetForm() {
+  readonlyDraft=false;
+  for(const fieldset of assetForm.querySelectorAll('fieldset')) fieldset.disabled=false;
+  submitButton.disabled=currentUser?.rol==='Lector';
+  document.querySelector('#role-notice').hidden=true;
   editingAssetId = null;
+  editingVersion = null;
   assetForm.reset();
   submitButton.textContent = 'Añadir equipo';
   cancelEditButton.hidden = true;
@@ -99,8 +160,12 @@ assetForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   setFormMessage('');
 
+  if (submitButton.disabled || currentUser.rol==='Lector') return;
+  submitButton.disabled=true;
   const asset = Object.fromEntries(new FormData(assetForm));
   const isEditing = editingAssetId !== null;
+  if (isEditing) asset.version = editingVersion;
+  else if (importCreateToken) asset.token_importacion = importCreateToken;
   const url = isEditing ? `/api/activos/${editingAssetId}` : '/api/activos';
 
   try {
@@ -112,6 +177,7 @@ assetForm.addEventListener('submit', async (event) => {
     const result = response.status === 204 ? null : await response.json();
     if (!response.ok) throw new Error(result.error || 'No se pudo guardar el equipo.');
 
+    clearImport();
     resetAssetForm();
     await loadAssets();
     if (!listFeedback.textContent) {
@@ -121,7 +187,8 @@ assetForm.addEventListener('submit', async (event) => {
     }
   } catch (error) {
     setFormMessage(error.message);
-  }
+    formFeedback.scrollIntoView({block:"center"});
+  } finally {submitButton.disabled=currentUser?.rol==='Lector';}
 });
 
 assetRows.addEventListener('click', async (event) => {
@@ -136,6 +203,7 @@ assetRows.addEventListener('click', async (event) => {
     if (window.confirm('¿Has comprobado personalmente los datos de este equipo?')) await changeState(assetId, 'verificar');
     return;
   }
+  if (button.dataset.action === 'maintenance') return openMaintenance(assetId);
   if (button.dataset.action === 'history') return showHistory(assetId);
   if (button.dataset.action === 'edit') {
     const response = await fetch('/api/activos');
@@ -147,11 +215,13 @@ assetRows.addEventListener('click', async (event) => {
     const asset = assets.find((item) => String(item.id) === assetId);
     if (!asset) return;
 
+    clearImport();
     showSection('ficha');
     editingAssetId = asset.id;
+    editingVersion = asset.version;
     for (const [field, value] of Object.entries(asset)) {
       const input = assetForm.elements.namedItem(field);
-      if (input) input.value = value;
+      if (input) input.value = value ?? '';
     }
     loadPlaces();
     submitButton.textContent = 'Guardar cambios';
@@ -169,7 +239,7 @@ assetRows.addEventListener('click', async (event) => {
       const response = await fetch(`/api/activos/${assetId}`, { method: 'DELETE' });
       if (!response.ok) {
         const result = await response.json();
-        throw new Error(result.error || 'No se pudo eliminar el equipo.');
+        throw new Error(result.error || 'no se pudo archivar el equipo.');
       }
       if (String(editingAssetId) === assetId) resetAssetForm();
       await loadAssets();
@@ -180,43 +250,53 @@ assetRows.addEventListener('click', async (event) => {
 });
 
 statusFilter.addEventListener('change', refresh);
+document.querySelector('#asset-page-size').addEventListener('change',()=>refresh());
 cancelEditButton.addEventListener('click', () => { resetAssetForm(); showSection('equipos'); });
-exportButton.addEventListener('click', async () => {
+async function downloadCSV(url, options) {
+  return downloadFile(url,'text/csv',options);
+}
+async function downloadFile(url,type,options) {
+  const response = await fetch(url,options);
+  if (!response.ok || response.redirected || !response.headers.get('content-type')?.startsWith(type))
+    throw new Error('No se pudo descargar el informe. Comprueba los permisos y criterios del informe.');
+  const urlObject = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = urlObject;
+  link.download = response.headers.get('content-disposition')?.match(/filename="([a-z0-9-]+\.(?:csv|md|json))"/i)?.[1] || 'informe.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(urlObject),1000);
+}
+async function downloadInventory(url) {
   listFeedback.textContent = '';
-
-  try {
-    const response = await fetch('/api/activos/exportar');
-    if (
-      !response.ok
-      || response.redirected
-      || !response.headers.get('content-type')?.startsWith('text/csv')
-    ) {
-      throw new Error('No se pudo descargar el inventario. Inicia sesión de nuevo si es necesario.');
-    }
-
-    const downloadUrl = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = 'inventario.csv';
-    link.click();
-    URL.revokeObjectURL(downloadUrl);
-  } catch (error) {
-    listFeedback.textContent = error.message;
-  }
-});
+  try { await downloadCSV(url); }
+  catch (error) { listFeedback.textContent=error.message; }
+}
+exportButton.onclick=()=>downloadInventory('/api/exportaciones/inventario');
+document.querySelector('#export-filtered').onclick=()=>{
+  const params=new URLSearchParams({...inventoryFilters(),estado:statusFilter.value,revision:document.querySelector('#revision').value});
+  return downloadInventory('/api/exportaciones/filtrados?' + params);
+};
+document.querySelector('#export-specialized').onclick=()=>downloadInventory(
+  '/api/exportaciones/' + document.querySelector('#specialized-report').value);
 
 let inventory = [];
 const search = document.querySelector('#search');
 search.addEventListener('input', refresh);
 
-function refresh() {
-  const query = {};
-  for (const input of search.querySelectorAll('input')) query[input.name] = input.value;
+function inventoryFilters() {
+  return {...panelFilter,...Object.fromEntries([...search.querySelectorAll('input')].map(input=>[input.name,input.value]))};
+}
+
+let panelFilter={};
+function refresh(event) {
+  if(event) saveFilters();
+  const query = inventoryFilters();
   const check = document.querySelector('#revision').value;
   const visible = filterAssets(inventory, statusFilter.value, query).filter(a =>
     !check || (check === 'Pendientes' ? revision(a) !== 'Vigente' : revision(a) === check));
   document.querySelector('#matches').textContent = visible.length + ' de ' + inventory.length;
   renderAssets(visible);
+  tableControls(assetRows.closest("table"));
   const container = document.querySelector('#rooms');
   container.replaceChildren();
   for (const [name, room] of groupRooms(visible)) {
@@ -234,9 +314,16 @@ function refresh() {
   }
 }
 
-function describeChange({ fecha, antes, despues }) {
+function describeChange({ fecha, antes, despues, traslado, autor_id, autor, accion }) {
   const date = new Date(fecha).toLocaleString('es-ES');
   const changes = [];
+  if (accion === 'importacion_json') changes.push('Importación JSON · Autor usuario #' + autor_id + (autor ? ' · ' + autor : ''));
+  if (traslado) {
+    const place = entry => (entry.lugar || 'Sin ubicación') + (entry.numero === null ? '' : ' · Puesto ' + entry.numero);
+    changes.push('Traslado · ' + place(traslado.origen) + ' → ' + place(traslado.destino));
+    if (traslado.motivo) changes.push('Motivo · ' + traslado.motivo);
+    if (autor_id) changes.push('Autor · Usuario #' + autor_id);
+  }
   for (const [key, value] of Object.entries(despues)) {
     if (['id', 'usuario_id', 'modificado_en', 'creado_en'].includes(key) || antes?.[key] === value) continue;
     if (!antes && !value) continue;
@@ -248,6 +335,7 @@ function describeChange({ fecha, antes, despues }) {
 
 async function showHistory(id) {
   const dialog = document.querySelector('#history');
+  byId('profile').replaceChildren();
   try {
     const response = await fetch('/api/activos/' + id + '/historial');
     if (!response.ok) throw new Error();
@@ -261,20 +349,22 @@ async function showHistory(id) {
 }
 
 const reuse = document.querySelector('#reuse');
-function fillLocations() {
+let existingLocations=[];
+async function fillLocations() {
   const sites = new Set(inventory.map(a => a.edificio).filter(Boolean));
   document.querySelector("#sites").replaceChildren(...Array.from(sites, site => new Option(site, site)));
   reuse.replaceChildren(new Option('Elegir destino…', ''));
   const seen = new Set();
-  for (const asset of inventory) {
+  try {existingLocations=await adminRequest('/api/ubicaciones');} catch {existingLocations=[];}
+  for (const asset of [...existingLocations,...inventory]) {
     if (!locationFields.some(key => asset[key]) || seen.has(roomName(asset))) continue;
     seen.add(roomName(asset));
-    reuse.add(new Option(roomName(asset), asset.id));
+    reuse.add(new Option(roomName(asset), existingLocations.includes(asset)?'room:'+asset.id:'asset:'+asset.id));
   }
 }
 
 reuse.addEventListener('change', () => {
-  const source = inventory.find(a => String(a.id) === reuse.value);
+  const source = [...existingLocations.map(a=>['room:'+a.id,a]),...inventory.map(a=>['asset:'+a.id,a])].find(([key])=>key===reuse.value)?.[1];
   for (const field of locationFields) {
     assetForm.elements.namedItem(field).value = source?.[field] ?? '';
   }
@@ -288,3 +378,30 @@ document.querySelector("#clear-location").onclick = () => {
   loadPlaces();
   assetForm.elements.namedItem("pais").focus();
 };
+
+// Cross-field errors are recoverable without losing a draft.
+function validateDraft() {
+  const f=assetForm.elements;
+  const purchased=f.fecha_compra.value;
+  const total=f.almacenamiento_total_gb.value;
+  const errors=[
+    [f.fin_garantia,purchased && f.fin_garantia.value && f.fin_garantia.value<purchased,'La garantía debe finalizar en la fecha de compra o después.'],
+    [f.almacenamiento_libre_gb,total!=='' && Number(f.almacenamiento_libre_gb.value)>Number(total),'El espacio libre supera la capacidad total.'],
+    [f.software,f.software.value.trim() && !f.software.value.trim().split('\n').every(line=>/^[^|]+\|[^|]+$/.test(line)),'Usa una línea por programa con el formato Firefox | 128.'],
+  ];
+  for(const [field,invalid,message] of errors){
+    const id='error-'+field.name;
+    let hint=document.getElementById(id);
+    if(!hint) {
+      hint=document.createElement('small');
+      hint.className='negative';
+      hint.id=id;
+      field.after(hint);
+      field.setAttribute('aria-describedby',id);
+    }
+    field.setCustomValidity(invalid?message:'');
+    hint.textContent=field.validationMessage;
+  }
+}
+assetForm.addEventListener('input',validateDraft);
+assetForm.addEventListener('reset',()=>queueMicrotask(validateDraft));

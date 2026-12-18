@@ -94,6 +94,7 @@ function toggleChat(open) {
   } else launcher.focus({preventScroll:true});
 }
 launcher.onclick = () => toggleChat(chatPanel.hidden);
+launcher.disabled = false;
 document.querySelector('#close-chat').onclick = () => toggleChat(false);
 document.querySelector('#attach').onclick = () => fileInput.click();
 document.addEventListener('keydown', e => {

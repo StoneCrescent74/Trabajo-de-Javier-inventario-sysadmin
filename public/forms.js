@@ -12,3 +12,11 @@ if (feedback) {
     feedback.textContent = messages[params.get('error')] || '';
   }
 }
+const loginForm=document.querySelector('form[action="/login"]');
+if(loginForm && /^[1-9]\d{0,9}$/.test(params.get('equipo'))) {
+  const destination=document.createElement('input');
+  destination.type='hidden';
+  destination.name='equipo';
+  destination.value=params.get('equipo');
+  loginForm.append(destination);
+}

@@ -36,7 +36,7 @@ Abre http://127.0.0.1:3009/login. Detén el servidor con Ctrl+C cuando termines.
 - Inicia sesión con Administrador y abre el dashboard. Hay 60 equipos, 58 activos, 2 en mantenimiento y 10 pendientes de revisión.
 - Abre Ubicaciones. Las tres aulas tienen planos de 4 filas y 5 columnas, con puestos ocupados.
 - En Preparación, pulsa Cargar caso ASIR y compara. El aula 101 tiene 20 puestos compatibles. El aula 102 tiene 12 compatibles y 8 que necesitan ampliaciones. El aula 103 tiene 10 compatibles y 10 pendientes de datos o verificación.
-- En el presupuesto del aula 102, introduce 25 € para RAM y 70 € para disco. El resultado orientativo es 480 € (8 ampliaciones de RAM y 4 discos). El programa utiliza los importes introducidos sin ajustar IVA. Descarga el CSV.
+- En el aula 102, introduce 25 € por ampliación de RAM y 70 € por disco. El presupuesto orientativo de 480 € resulta de 8 ampliaciones de RAM × 25 € y 4 discos × 70 €. La aplicación usa los precios introducidos sin ajustar automáticamente el IVA. Descarga el CSV.
 - En Equipos, exporta el inventario CSV de 60 filas. Consulta licencias, garantías, certificados e intervenciones.
 - Cierra sesión y repite la consulta con Técnico y Lector para mostrar las diferencias de permisos.
 
@@ -46,16 +46,6 @@ Los nombres de equipos, identificadores, direcciones reservadas para documentaci
 
 La base inventario_demo_91b se creó en PostgreSQL 16 local en el puerto 55441. Se verificaron los tres accesos con Chromium, los indicadores del dashboard, el caso ASIR, el cálculo y CSV del presupuesto y las 60 filas del CSV del inventario. La segunda ejecución del seed rechazó el nombre existente. El primer intento encontró una ambigüedad de tipo en las fechas relativas; se corrigió con conversiones explícitas y se conservó la base inicial de ensayo sin datos de demostración.
 
-## Publicación posterior
+## Alcance de la comprobación
 
-En el repositorio local actual, cuando dispongas de credenciales de escritura:
-
-```bash
-cd "/home/usuario/Documents/Codex/2026-12-17/instrucciones-de-continuidad-del-proyecto-este/work/inventario"
-git status --short --branch
-git switch fase-9-documentacion
-git push --dry-run origin fase-9-documentacion
-git push -u origin fase-9-documentacion
-```
-
-Con GitHub CLI, si hace falta autenticar Git, ejecuta gh auth login y gh auth setup-git previamente. Los comandos publican exclusivamente la rama de trabajo y conservan sus commits.
+Estos resultados corresponden a la demostración local. El estado de producción está pendiente de verificación. Consulta las [ejecuciones de GitHub Actions](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/actions/workflows/ci.yml?query=branch%3Afase-9-documentacion) para comprobar cada versión publicada.

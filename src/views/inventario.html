@@ -106,7 +106,7 @@
         </div>
         <details id="budget" hidden>
           <summary>Presupuesto orientativo por ubicación</summary>
-          <p>Precio por equipo físico activo de toda la ubicación, con o sin puesto. Una intervención por categoría y equipo. El paquete de software incluye todas las aplicaciones solicitadas. Deja en blanco los precios desconocidos.</p>
+          <p>Precio por equipo físico activo de toda la ubicación, con o sin puesto. Una intervención por categoría y equipo. El paquete de software incluye todas las aplicaciones solicitadas. Deja en blanco los precios desconocidos. Introduce importes con el criterio de IVA que corresponda. El cálculo suma los precios introducidos sin añadir ni descontar IVA.</p>
           <form id="budget-form">
             <div class="details-grid">
               <label>Ubicación del presupuesto<select id="budget-room" required></select></label>
@@ -243,7 +243,7 @@
         <div class="toolbar" id="summary-downloads"><strong>Resumen con filtros activos</strong></div>
         <small>«Descargar CSV» incluye el inventario completo sin archivar. Los CSV usan UTF-8 y separador de punto y coma.</small>
         </details>
-        <p id="applied"></p><button id="advanced" aria-controls="search" aria-expanded="false">Filtros técnicos</button>
+        <p id="applied"></p><label>Registros por página <select id="asset-page-size"><option>12</option><option selected>25</option><option>50</option><option>100</option></select></label><button id="advanced" aria-controls="search" aria-expanded="false">Filtros avanzados</button>
         <div class="details-grid" id="search">
           <label>Nombre o IP<input name="identity"></label>
           <label>Filtrar por lugar<input name="location"></label>
@@ -284,12 +284,12 @@
                 <th scope="col">Dirección IP</th>
                 <th scope="col">Sistema operativo</th>
                 <th scope="col">Estado</th>
-                <th>Ubicación y ficha</th>
+                <th>Ubicación</th><th>RAM (GB)</th><th>Hardware y software</th>
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody id="asset-rows">
-              <tr><td colspan="7">Cargando equipos...</td></tr>
+              <tr><td colspan="9">Cargando equipos...</td></tr>
             </tbody>
           </table>
         </div>
@@ -301,8 +301,8 @@
       </section>
       <section hidden id="ficha" class="inventory-tools" aria-labelledby="asset-form-title">
         <h2 id="asset-form-title">Ficha de equipo</h2>
-        <p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
-        <details id="bulk">
+        <p id="role-notice" role="status" hidden></p><p id="form-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <p id="import-link"><a href="#importar">Importar datos desde CSV o JSON</a></p><details id="bulk" hidden>
           <summary>Importar varios equipos desde CSV</summary>
           <p>UTF-8 · coma, punto y coma o tabulador · hasta 500 filas y 500 KB. Solo se crean equipos nuevos. Se omiten el ID y la verificación del inventario de origen.</p>
           <a href="/api/lotes/plantilla" download>Descargar plantilla con ejemplos ficticios</a>
@@ -314,7 +314,7 @@
           </div>
           <div id="bulk-preview"></div>
         </details>
-        <details id="import">
+        <details id="import" hidden>
           <summary>Importar datos del equipo desde JSON</summary>
           <p>Ejecuta el recolector en un equipo autorizado. Elige el JSON y revisa si corresponde a un alta o a una ficha existente.</p>
           <a download href="/recolectar-linux.sh">Linux</a> · <a download href="/recolectar-windows.ps1">Windows</a>
@@ -335,14 +335,14 @@
             </div>
           </div>
         </details>
-        <form id="asset-form">
+        <form id="asset-form"><p>Obligatorios: nombre, tipo, sistema operativo y estado.</p>
           <fieldset class="details-grid"><legend>Identificación, red y sistema operativo</legend>
           <label for="nombre">Nombre
           <input id="nombre" name="nombre" type="text" maxlength="120" required></label>
 
           <label for="tipo">Tipo
           <select id="tipo" name="tipo" required>
-            <option>PC</option><option>Portátil</option><option selected value="Servidor">Servidor</option>
+            <option value="">Selecciona un tipo</option><option>PC</option><option>Portátil</option><option>Servidor</option>
             <option value="Máquina virtual">Máquina virtual</option>
           </select></label>
 
@@ -361,7 +361,7 @@
 
           </fieldset>
           <fieldset class="details-grid">
-            <legend>Ubicación · todos los campos son opcionales</legend>
+            <legend>Ubicación · todos los campos son opcionales</legend><label>Reutilizar ubicación<select id="reuse"><option value="">Elegir destino…</option></select></label>
             <label>País<input name="pais" data-options="paises" maxlength="120" placeholder="Ej. España" autocomplete="off"></label>
             <label>Comunidad o región<input name="region" data-options="regiones" maxlength="120" placeholder="Ej. Andalucía" autocomplete="off"></label>
             <label>Localidad<input name="localidad" data-options="localidades" maxlength="120" placeholder="Ej. Sevilla" autocomplete="off"></label>
@@ -370,7 +370,7 @@
             <datalist id="sites"></datalist>
             <label>Planta (opcional)<input name="planta" maxlength="120" placeholder="Ej. 2"></label>
             <label>Aula o sala (opcional)<input name="espacio" maxlength="120" placeholder="Ej. Laboratorio"></label>
-            <label>Reutilizar ubicación<select id="reuse"><option value="">Elegir destino…</option></select></label>
+
             <button type="button" class="secondary-button" id="clear-location">Vaciar ubicación</button>
             <small class="geo-note"><span id="geo-status" role="status"></span> Puedes escribir a mano. Datos adaptados de <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</small>
           </fieldset>

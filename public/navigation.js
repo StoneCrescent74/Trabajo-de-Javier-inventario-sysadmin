@@ -44,12 +44,13 @@ const sections=['panel','equipos','ficha','ubicaciones','informe','operaciones',
 const aliases={importar:'ficha',informes:'equipos',trasladar:'ubicaciones',libres:'ubicaciones',
   licencias:'operaciones',certificados:'operaciones',garantias:'operaciones',avisos:'operaciones',costes:'operaciones'};
 let routeVersion=0;
+let readonlyDraft=false;
 async function showSection(route,push=true) {
   const version=++routeVersion;
   const [key,query]=route.split('?');
   const params=Object.fromEntries(new URLSearchParams(query));
   let id=Object.hasOwn(aliases,key)?aliases[key]:key;
-  if(!sections.includes(id) || (currentUser.rol==='Lector' && (id==='ficha'||key==='trasladar')) ||
+  if(!sections.includes(id) || (currentUser.rol==='Lector' && ((id==='ficha' && !readonlyDraft)||key==='trasladar')) ||
     (['archivo','administracion'].includes(id) && currentUser.rol!=='Administrador')) id='panel';
   if(push && location.hash!=='#'+route) history.pushState(null,'','#'+route);
   if(mobile.matches) setMenu(false);
@@ -71,7 +72,13 @@ async function showSection(route,push=true) {
   }
   if(id==='archivo') loadArchive();
   if(id==='administracion') loadMembers().catch(()=>adminFeedback.textContent='No se pudieron cargar los usuarios.');
-  if(id==='ficha' && key==='importar') byId('bulk').open=true;
+  if(id==='ficha'){
+    const importing=key==='importar';
+    byId('bulk').hidden=!importing;
+    byId('import').hidden=!importing;
+    byId('import-link').hidden=importing || currentUser.rol==='Lector';
+    if(importing) byId('bulk').open=true;
+  }
   if(id==='ficha') byId('import').open=key==='importar' || !importReview.hidden;
   if(id==='equipos') {
     applyFilters(params);
@@ -110,6 +117,27 @@ byId('global').onsubmit=event=>{
 userReady.then(async()=>{
   await loadAssets();
   byId('startup').hidden=true;
+  const saved=sessionStorage.getItem('permission-edit-draft');
+  sessionStorage.removeItem('permission-edit-draft');
+  if(saved){
+    const draft=JSON.parse(saved);
+    if(draft.user===currentUser.usuario_id && draft.org===currentUser.organizacion_id && inventory.some(a=>a.id===draft.id)){
+      editingAssetId=draft.id;
+      editingVersion=draft.version;
+      for(const [name,value] of Object.entries(draft.data)){
+        const field=assetForm.elements.namedItem(name);
+        if(field) field.value=value;
+      }
+      readonlyDraft=currentUser.rol==='Lector';
+      for(const fieldset of assetForm.querySelectorAll('fieldset')) fieldset.disabled=readonlyDraft;
+      submitButton.disabled=readonlyDraft;
+      submitButton.textContent='Guardar cambios';
+      cancelEditButton.hidden=false;
+      byId('role-notice').hidden=false;
+      byId('role-notice').textContent=readonlyDraft?'Tu rol ha cambiado a Lector. El borrador se conserva durante esta sesión, pero ya no puedes guardarlo.':'Tus permisos han cambiado. Revisa el borrador antes de guardar.';
+      return showSection('ficha',false);
+    }
+  }
   showSection(location.hash.slice(1),false);
 }).catch(()=>byId('startup').textContent='No se pudo iniciar el inventario. Recarga la página.');
 

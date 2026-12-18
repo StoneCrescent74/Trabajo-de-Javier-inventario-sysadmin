@@ -33,6 +33,7 @@ async function registerAndLogin(page, email) {
 async function createAsset(page, name, ip) {
   if (!await page.locator('#ficha').isVisible()) await page.locator('.tabs a[href="#ficha"]').click();
   await page.getByLabel('Nombre', { exact: true }).fill(name);
+  await page.locator('#tipo').selectOption('Servidor');
   await page.getByLabel('Dirección IP').fill(ip);
   await page.getByLabel('Sistema operativo').fill('Linux');
   await page.getByRole('button', { name: 'Añadir equipo' }).click();
@@ -49,6 +50,13 @@ test('inicia y cierra sesión', async ({ page }) => {
   const email = uniqueEmail('sesion');
   await registerUser(page, email);
   await login(page, email);
+  const oldCookie=(await page.context().cookies()).find(c=>c.name==='inventario.sid');
+  expect(oldCookie.httpOnly).toBe(true);
+  expect(oldCookie.sameSite).toBe('Lax');
+  await page.goto('/login');
+  await login(page,email);
+  const newCookie=(await page.context().cookies()).find(c=>c.name==='inventario.sid');
+  expect(newCookie.value).not.toBe(oldCookie.value);
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -92,6 +100,7 @@ test('elimina un equipo', async ({ page }) => {
   const row = await createAsset(page, assetName, '192.0.2.10');
 
   page.once('dialog', (dialog) => dialog.accept());
+  await row.locator('.secondary-actions summary').click();
   await row.getByRole('button', { name: 'Archivar' }).click();
   await expect(page.locator('#asset-rows tr').filter({ hasText: assetName })).toHaveCount(0);
 });
@@ -183,6 +192,7 @@ test('traslado y ampliación con el mismo identificador', async ({ page }) => {
   await page.getByText('Guardar cambios').click();
   await expect(row).toContainText('102');
   await expect(row).toHaveAttribute('data-id', id);
+  await row.locator('.secondary-actions summary').click();
   await row.getByText('Historial').click();
   await expect(page.locator('#history')).toContainText('espacio: 101 → 102');
   await expect(page.locator('#history')).toContainText('ram_gb: 8 → 16');
@@ -203,6 +213,7 @@ test('reutiliza una sala y compara dos perfiles', async ({ page }) => {
   await createAsset(page, 'Dos', '192.0.2.2');
   await page.getByText('Distribución y comparación por ubicación').click();
   await expect(page.locator('#rooms p')).toHaveCount(2);
+  await page.locator('#advanced').click();
   await page.getByLabel('Hardware o serie').fill('32');
   await expect(page.locator('#rooms p')).toHaveCount(1);
   await expect(page.locator('#asset-rows')).toContainText('Dos');
@@ -286,6 +297,7 @@ test('sugiere país, región y localidad, persiste y exporta la ubicación', asy
   await expect(row).toContainText('Córdoba');
   const csv = await page.request.get('/api/activos/exportar');
   expect(parseCSV(await csv.text())[0]).toMatchObject({País:'España',Región:'Andalucía',Localidad:'Córdoba'});
+  await row.locator('.secondary-actions summary').click();
   await row.getByText('Historial').click();
   await expect(page.locator('#history')).toContainText('localidad: Sevilla → Córdoba');
 });
@@ -293,7 +305,8 @@ test('sugiere país, región y localidad, persiste y exporta la ubicación', asy
 test('importación, verificación, preparación y recuperación', async ({page}) => {
   await registerAndLogin(page, uniqueEmail('verificar'));
   await page.locator('.tabs a[href="#ficha"]').click();
-  await page.locator('#import summary').click();
+  await page.locator('.tabs a[href="#importar"]').click();
+  if(!await page.locator('#import').evaluate(el=>el.open)) await page.locator('#import summary').click();
   const upload = data => page.locator('#json-file').setInputFiles({
     name:'equipo.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)),
   });
@@ -302,6 +315,7 @@ test('importación, verificación, preparación y recuperación', async ({page})
   await upload({ nombre:'Mesa-4', sistema_operativo:'Linux', ram_gb:16, software:'VirtualBox | 7.1' });
   await expect(page.locator('#nombre')).toHaveValue('Mesa-4');
   await page.locator('#asset-form [name=espacio]').fill('B201');
+  await page.locator('#tipo').selectOption('PC');
   await page.locator('#submit-asset').click();
   const row = page.locator('#asset-rows tr').filter({hasText:'Mesa-4'});
   await expect(row).toContainText('Sin asignar');
@@ -311,6 +325,7 @@ test('importación, verificación, preparación y recuperación', async ({page})
   await expect(page.locator('#results')).toContainText('Faltan datos');
   page.on('dialog', d=>d.accept());
   await page.locator('.tabs a[href="#equipos"]').click();
+  await row.locator('.secondary-actions summary').click();
   await row.getByText('Verificar',{exact:true}).click();
   await expect(page.locator('#results')).toContainText('Cumple');
   await page.locator('.tabs a[href="#informe"]').click();
@@ -329,12 +344,14 @@ test('importación, verificación, preparación y recuperación', async ({page})
   await expect(row).toContainText('Sin verificar');
   await expect(page.locator('#results')).toContainText('No cumple');
   await page.locator('.tabs a[href="#equipos"]').click();
+  await row.locator('.secondary-actions summary').click();
   await row.getByText('Archivar').click();
   await expect(row).toHaveCount(0);
   await page.locator('.tabs a[href="#archivo"]').click();
   await page.getByText('Restaurar',{exact:true}).click();
   await page.locator('.tabs a[href="#equipos"]').click();
   await expect(row).toContainText('Mesa-4');
+  await row.locator('.secondary-actions summary').click();
   await row.getByText('Historial').click();
   await expect(page.locator('#history')).toContainText('Verificación confirmada');
 });
@@ -344,6 +361,7 @@ test('rechaza IP duplicada y exporta fórmulas como texto', async ({page}) => {
   const first=await createAsset(page, '=1+2', '192.0.2.41');
   await page.locator('.tabs a[href="#ficha"]').click();
   await page.getByLabel('Nombre', {exact:true}).fill('@dato');
+  await page.locator('#tipo').selectOption('PC');
   await page.getByLabel('Dirección IP').fill('192.0.2.41');
   await page.getByLabel('Sistema operativo').fill('Linux');
   await page.getByRole('button', {name:'Añadir equipo'}).click();
@@ -446,6 +464,7 @@ test('configura un aula, previsualiza un traslado y conserva el puesto al recarg
   await expect(page.locator('#location-capacity')).toContainText('3 libres');
   await expect(page.locator('#location-grid')).toContainText('Puesto 10 · Equipo para 201');
   await page.locator('.tabs a[href="#equipos"]').click();
+  await asset.locator('.secondary-actions summary').click();
   await asset.getByRole('button',{name:'Historial'}).click();
   await expect(page.locator('#history')).toContainText('Preparar el aula');
 });
@@ -493,6 +512,7 @@ test('compara el caso ASIR de 20 puestos y descarga sus datos técnicos', async 
 test('persiste una reparación y una licencia tras recargar', async ({page}) => {
   await registerAndLogin(page, uniqueEmail('mantenimiento'));
   const asset = await createAsset(page, 'PC de reparación', '192.0.2.204');
+  await asset.locator('.secondary-actions summary').click();
   await asset.getByRole('button',{name:'Reparaciones'}).click();
   await page.getByRole('button',{name:'Nueva intervención'}).click();
   const dialog=page.locator('#operations-dialog');
@@ -535,7 +555,8 @@ test('revisa una mejora de hardware y descarga solo el aula filtrada', async ({p
   expect((await create({...fixture,nombre:'PC externo',serie:'ASIR-490-X',espacio:'Otro lugar'})).status()).toBe(201);
   await page.reload();
   await page.locator('.tabs a[href="#ficha"]').click();
-  await page.locator('#import summary').click();
+  await page.locator('.tabs a[href="#importar"]').click();
+  if(!await page.locator('#import').evaluate(el=>el.open)) await page.locator('#import summary').click();
   await page.locator('#json-file').setInputFiles({
     name:'equipo.json',mimeType:'application/json',buffer:Buffer.from('\uFEFF'+JSON.stringify({
       nombre:'Nombre del recolector',tipo:'PC',serie:'ASIR-480-J',ram_gb:16,almacenamiento_total_gb:512,
@@ -551,6 +572,7 @@ test('revisa una mejora de hardware y descarga solo el aula filtrada', async ({p
   await expect(page.locator('#list-feedback')).toContainText('Actualización registrada');
   const asset = page.locator('#asset-rows tr').filter({hasText:'PC de Álvaro'});
   await expect(asset).toHaveAttribute('data-id',String(original.id));
+  await asset.locator('.secondary-actions summary').click();
   await asset.getByRole('button',{name:'Historial'}).click();
   await expect(page.locator('#history')).toContainText('Importación JSON · Autor usuario #');
   await expect(page.locator('#history')).toContainText('ram_gb: 8 → 16');
@@ -571,6 +593,8 @@ test('panel vacío y accesos rápidos limitados por rol',async({page,baseURL})=>
   await expect(page.locator('#dashboard')).toContainText('Sin equipos en el inventario');
   await page.locator('#quick-links a[href="#ficha"]').click();
   await expect(page.locator('#asset-form')).toBeVisible();
+  await expect(page.locator('#tipo')).toHaveValue('');
+  await evidence(page,'nueva-ficha','#ficha');
   await createAsset(page,'PC de soporte','192.0.2.11');
   for(const rol of ['Tecnico','Lector']) {
     const email=uniqueEmail(rol);
@@ -622,6 +646,11 @@ test('panel, filtros exactos, ficha y CSV coinciden con más de una página',asy
   await page.goBack();
   await page.locator('.chart a').filter({has:page.getByText('Red',{exact:true})}).click();
   await expect(page.locator('#matches')).toHaveText('14 de 15');
+  await page.locator('#asset-rows .secondary-actions summary').first().click();
+  await evidence(page,'inventario-auditado','#equipos');
+  await page.locator('#asset-rows .secondary-actions summary').first().click();
+  for(const size of ['25','50','100']) {await page.locator('#asset-page-size').selectOption(size);await expect(page.locator('#asset-rows tr:visible')).toHaveCount(14);}
+  await page.locator('#asset-page-size').selectOption('12');
   await expect(page.locator('#asset-rows tr:visible')).toHaveCount(12);
   await page.locator('#equipos .pager').getByText('Siguiente').click();
   await page.locator('#asset-rows tr:visible [data-action=detail]').first().click();
@@ -823,11 +852,17 @@ test('sincroniza permisos tras degradar una sesión abierta',async({page,browser
     await tech.goto(baseURL+'/login');
     await login(tech,email);
     await expect(tech.locator('[data-write]').first()).toBeVisible();
+    const row=await createAsset(tech,'Borrador','192.0.2.77');
+    await row.getByText('Editar').click();
+    await tech.locator('#nombre').fill('Borrador conservado');
     if(process.env.EVIDENCIAS_7) await tech.screenshot({path:process.env.EVIDENCIAS_7+'/permisos-antes.png'});
     await page.request.patch('/api/usuarios/'+members.find(m=>m.email===email).id,{headers,data:{rol:'Lector'}});
     await tech.evaluate(()=>fetch('/api/lotes/plantilla'));
     await expect(tech.locator('#identity')).toContainText('Lector');
     await expect(tech.locator('[data-write]').first()).toBeHidden();
+    await expect(tech.locator('#nombre')).toHaveValue('Borrador conservado');
+    await expect(tech.locator('#submit-asset')).toBeDisabled();
+    await expect(tech.locator('#role-notice')).toBeVisible();
     if(process.env.EVIDENCIAS_7) await tech.screenshot({path:process.env.EVIDENCIAS_7+'/permisos-despues.png'});
     const result=await tech.evaluate(async()=>{const r=await fetch('/api/lotes/plantilla');return r.status;});
     expect(result).toBe(403);
@@ -835,8 +870,8 @@ test('sincroniza permisos tras degradar una sesión abierta',async({page,browser
 });
 
 test('rechaza origen ajeno y limita intentos de acceso', async ({page,baseURL}) => {
-  const post=origin=>page.request.post('/login',{headers:{Origin:origin},form:{email:'nobody@example.test',password:'incorrecta'},maxRedirects:0});
+  const post=(origin,ip='192.0.2.1')=>page.request.post('/login',{headers:{Origin:origin,'X-Forwarded-For':ip},form:{email:'nobody@example.test',password:'incorrecta'},maxRedirects:0});
   expect((await post('https://otro.example')).status()).toBe(403);
-  for(let n=0;n<10;n++) expect((await post(baseURL)).status()).toBe(302);
+  for(let n=0;n<10;n++) expect((await post(baseURL,'192.0.2.'+(n+10))).status()).toBe(302);
   expect((await post(baseURL)).status()).toBe(429);
 });

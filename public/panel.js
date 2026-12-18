@@ -128,7 +128,7 @@ function tableControls(table) {
   let page=0;
   let sortIndex=-1;
   let direction=1;
-  const size=12;
+  const size=body.id==='asset-rows'?Number(byId('asset-page-size').value):12;
   const bar=table.controls||element('div',null,'pager');
   table.controls=bar;
   bar.replaceChildren();

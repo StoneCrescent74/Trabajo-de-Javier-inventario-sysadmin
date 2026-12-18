@@ -55,7 +55,7 @@ function renderAssets(assets) {
   if (!assets.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 7;
+    cell.colSpan = 9;
     cell.textContent = 'No hay equipos que mostrar.';
     row.append(cell);
     assetRows.append(row);
@@ -100,16 +100,26 @@ function renderAssets(assets) {
       badge.textContent = icon + ' ' + label + ' · ' + value;
       status.append(badge);
     }
-    appendCell(row, [roomName(asset), hardware(asset), asset.serie, asset.software].filter(Boolean).join('\n'));
+    appendCell(row,roomName(asset));
+    appendCell(row,asset.ram_gb ?? '—');
+    appendCell(row,[hardware({...asset,ram_gb:null}),asset.serie,asset.software].filter(Boolean).join('\n'));
 
     const actions = document.createElement('td');
     actions.className = 'actions';
     actions.append(
       createActionButton('Ficha', 'detail'),
     );
-    if (currentUser?.rol !== 'Lector') actions.append(createActionButton('Verificar', 'verify'), createActionButton('Editar', 'edit'));
-    actions.append(createActionButton('Historial', 'history'), createActionButton('Reparaciones', 'maintenance'));
-    if (currentUser?.rol === 'Administrador') actions.append(createActionButton('Archivar', 'delete', 'delete-button'));
+    if (currentUser?.rol !== 'Lector') actions.append(createActionButton('Editar', 'edit'));
+    const secondary=document.createElement('details');
+    secondary.className='secondary-actions';
+    const summary=document.createElement('summary');
+    summary.textContent='Más acciones';
+    summary.setAttribute('aria-label','Más acciones de '+asset.nombre);
+    secondary.append(summary);
+    if(currentUser?.rol!=='Lector') secondary.append(createActionButton('Verificar','verify'));
+    secondary.append(createActionButton('Historial','history'),createActionButton('Reparaciones','maintenance'));
+    if(currentUser?.rol==='Administrador') secondary.append(createActionButton('Archivar','delete','delete-button'));
+    actions.append(secondary);
     row.append(actions);
     assetRows.append(row);
   }
@@ -124,7 +134,7 @@ async function loadAssets() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'No se pudieron cargar los equipos.');
     inventory = result;
-    fillLocations();
+    await fillLocations();
     updatePanel();
     refresh();
   } catch (error) {
@@ -134,6 +144,10 @@ async function loadAssets() {
 }
 
 function resetAssetForm() {
+  readonlyDraft=false;
+  for(const fieldset of assetForm.querySelectorAll('fieldset')) fieldset.disabled=false;
+  submitButton.disabled=currentUser?.rol==='Lector';
+  document.querySelector('#role-notice').hidden=true;
   editingAssetId = null;
   editingVersion = null;
   assetForm.reset();
@@ -146,7 +160,7 @@ assetForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   setFormMessage('');
 
-  if (submitButton.disabled) return;
+  if (submitButton.disabled || currentUser.rol==='Lector') return;
   submitButton.disabled=true;
   const asset = Object.fromEntries(new FormData(assetForm));
   const isEditing = editingAssetId !== null;
@@ -174,7 +188,7 @@ assetForm.addEventListener('submit', async (event) => {
   } catch (error) {
     setFormMessage(error.message);
     formFeedback.scrollIntoView({block:"center"});
-  } finally {submitButton.disabled=false;}
+  } finally {submitButton.disabled=currentUser?.rol==='Lector';}
 });
 
 assetRows.addEventListener('click', async (event) => {
@@ -236,6 +250,7 @@ assetRows.addEventListener('click', async (event) => {
 });
 
 statusFilter.addEventListener('change', refresh);
+document.querySelector('#asset-page-size').addEventListener('change',()=>refresh());
 cancelEditButton.addEventListener('click', () => { resetAssetForm(); showSection('equipos'); });
 async function downloadCSV(url, options) {
   return downloadFile(url,'text/csv',options);
@@ -334,20 +349,22 @@ async function showHistory(id) {
 }
 
 const reuse = document.querySelector('#reuse');
-function fillLocations() {
+let existingLocations=[];
+async function fillLocations() {
   const sites = new Set(inventory.map(a => a.edificio).filter(Boolean));
   document.querySelector("#sites").replaceChildren(...Array.from(sites, site => new Option(site, site)));
   reuse.replaceChildren(new Option('Elegir destino…', ''));
   const seen = new Set();
-  for (const asset of inventory) {
+  try {existingLocations=await adminRequest('/api/ubicaciones');} catch {existingLocations=[];}
+  for (const asset of [...existingLocations,...inventory]) {
     if (!locationFields.some(key => asset[key]) || seen.has(roomName(asset))) continue;
     seen.add(roomName(asset));
-    reuse.add(new Option(roomName(asset), asset.id));
+    reuse.add(new Option(roomName(asset), existingLocations.includes(asset)?'room:'+asset.id:'asset:'+asset.id));
   }
 }
 
 reuse.addEventListener('change', () => {
-  const source = inventory.find(a => String(a.id) === reuse.value);
+  const source = [...existingLocations.map(a=>['room:'+a.id,a]),...inventory.map(a=>['asset:'+a.id,a])].find(([key])=>key===reuse.value)?.[1];
   for (const field of locationFields) {
     assetForm.elements.namedItem(field).value = source?.[field] ?? '';
   }

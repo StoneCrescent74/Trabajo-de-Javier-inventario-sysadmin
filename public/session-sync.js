@@ -13,7 +13,15 @@ window.fetch=async (input,options)=>{
         if(result.status===401) location.assign('/login');
         else if(result.ok){
           const member=await result.json();
-          if(member.rol!==currentUser.rol || member.organizacion_id!==currentUser.organizacion_id) location.reload();
+          if(member.rol!==currentUser.rol || member.organizacion_id!==currentUser.organizacion_id){
+            const sameMember=member.usuario_id===currentUser.usuario_id && member.organizacion_id===currentUser.organizacion_id;
+            if(sameMember && editingAssetId!==null && !document.querySelector('#ficha').hidden){
+              const data=Object.fromEntries([...assetForm.elements].filter(field=>field.name).map(field=>[field.name,field.value]));
+              sessionStorage.setItem('permission-edit-draft',JSON.stringify({user:member.usuario_id,org:member.organizacion_id,
+                id:editingAssetId,version:editingVersion,data}));
+            }
+            location.reload();
+          }
         }
       }).catch(()=>{}).finally(()=>{checkingPermissions=null;});
     }

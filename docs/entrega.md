@@ -1,52 +1,58 @@
-# Inventario SysAdmin · Guía de la entrega
+# Guía de entrega
 
-[Demostración local](DEMOSTRACION.md) · [Rama publicada](https://github.com/StoneCrescent74/Trabajo-de-Javier-inventario-sysadmin/tree/fase-9-documentacion)
+Inventario SysAdmin organiza activos y operaciones de una organización con permisos por rol, historial y preparación de aulas. La aplicación es funcional y tiene pruebas locales y CI; Render está configurado como opción, pero su despliegue no se ha verificado. No se deben cargar datos personales o de producción en la demostración.
 
-## Navegación
+Documentación complementaria: [README e instalación](../README.md), [demostración reproducible](DEMOSTRACION.md), [arquitectura técnica](tecnica.md) y [defensa del 12 de enero](defensa.md).
 
-El menú alterna entre Equipos, Nueva ficha, Preparación y Archivo. Usa Atrás y Adelante para recuperar la vista previa. En Nueva ficha, pulsa un país, región o localidad para elegir otra opción sin borrar el texto. Al cambiar de país se limpian los dos campos dependientes.
+## Preparar la demostración
 
-La burbuja inferior derecha abre el asistente en cualquier vista. Pulsa una pregunta rápida o usa Abrir CSV. La X o Escape ocultan la conversación y Reiniciar descarta la conversación y el archivo.
+Sigue [DEMOSTRACION.md](DEMOSTRACION.md) para crear una base local nueva. `npm run demo:seed` solo acepta una base local `inventario_demo` o `inventario_demo_<sufijo>`, rechaza bases existentes y no se ejecuta en producción. Se crean 60 equipos distribuidos en tres aulas de 20 puestos, junto con licencias, certificados, intervenciones, garantías y tres cuentas ficticias:
 
-## Recorrido de cinco minutos
+| Cuenta | Rol |
+| --- | --- |
+| `admin@demo.example.test` | Administrador |
+| `tecnico@demo.example.test` | Técnico |
+| `lector@demo.example.test` | Lector |
 
-1. Entrad con la cuenta de demostración facilitada en privado. Una cuenta nueva comienza vacía. Usad únicamente datos de prueba. Los cambios en la cuenta compartida son visibles para el siguiente visitante.
-2. En **Equipos**, buscad PC-101-01 y abrid Ficha e Historial. Comprobad la ampliación de memoria. En PORT-DOC-01 se puede consultar el traslado. Limpiad los filtros.
-3. En **Preparación**, seleccionad el aula 101, 16 GB, VirtualBox y 90 días. Descargad el informe. El programa se compara por nombre completo, sin distinguir mayúsculas. No se comparan versiones ni se comprueba la virtualización de la CPU.
-4. En una cuenta de prueba propia, cread una ficha activa con 16 GB y una línea de software `VirtualBox | 7.1`. Podéis dejar la IP vacía. Si se repite una IP en el inventario visible de la cuenta se advierte sin bloquear el alta.
-5. Tras comprobar la ficha, pulsad **Verificar**. Para una simulación usad exclusivamente datos ficticios. El resultado pasa de Faltan datos a Cumple. Cambiad la RAM a 8 GB. El informe muestra No cumple. Consultad el historial, archivad la ficha mediante Eliminar y recuperadla desde Archivo.
+La contraseña se genera durante el seed y se imprime en la terminal, a menos que se haya definido `DEMO_PASSWORD`. No se publica en esta guía ni se reutiliza en sistemas reales. Accede a `http://127.0.0.1:3009/login` cuando el servidor local de demo esté levantado.
 
-## Interpretar los resultados
+## Recorrido de presentación
 
-- **Cumple** exige estado activo, verificación vigente y cumplimiento de todos los criterios solicitados.
-- **No cumple** señala un incumplimiento conocido, aunque falten otros datos. Una lista no vacía de software sin el programa requerido se trata como incumplimiento de lo registrado.
-- **Faltan datos** indica una revisión ausente o caducada, o un campo necesario desconocido, sin incumplimientos registrados.
-- El informe abarca el destino elegido sin aplicar los filtros de la tabla. Poner 0 en RAM y dejar vacío el programa omite ambos requisitos. Las fechas se muestran según el navegador. Los indicadores y el filtro de revisión usan siempre 90 días.
-- Una modificación efectiva, incluida una restauración, invalida la verificación. Verificar no modifica la fecha de edición. La confirmación es manual, sin prueba automática del estado físico. Los datos históricos desconocidos no se inventan.
-- El CSV de equipos incluye todos los no archivados. El de preparación indica criterios y resultado por equipo. El asistente puede leer un CSV local sin modificar la base.
+La [defensa](defensa.md) contiene el guion minuto a minuto de cinco minutos. El orden visible es: roles Administrador/Técnico/Lector; planos y aulas 101, 102 y 103 (20/20, 12/20 y 10/20); comparador ASIR; presupuesto de 480 €; mantenimiento, licencias y certificados; descarga de CSV. El presupuesto usa las tarifas configuradas, sin ajuste automático de IVA.
 
-## Alta desde un equipo autorizado
+Para que el comparador siga mostrando el resultado previsto, usa la base recién generada: las verificaciones y vencimientos son relativos a la fecha del seed. El recorrido no depende de modificar los datos: una modificación técnica invalida la verificación y puede cambiar los resultados. Para repetirlo, crea otra base con sufijo nuevo.
 
-En **Nueva ficha → Importar datos del equipo desde JSON**, descargad el archivo adecuado. Ejecutadlo en una carpeta privada con permisos de escritura. En Linux se necesita Bash y Python 3. En Windows se necesita PowerShell con los módulos de Windows de red y CIM. Respetad la política de ejecución del centro.
+## Copias y recuperacion
 
-- Linux — `bash recolectar-linux.sh`
-- Windows — `.\recolectar-windows.ps1`
+Las copias de PostgreSQL no son equivalentes a exportar el inventario CSV: el dump conserva relaciones, roles, auditoría, operaciones e historial. Los scripts requieren las utilidades cliente PostgreSQL y credenciales administradas fuera del repositorio. Usa un directorio privado, nunca una ruta servida por la aplicación.
 
-Elegid el archivo generado `equipo-*.json`. El borrador anterior se sustituye. Revisad modelo, RAM redondeada, IP, tipo, discos y sistema operativo. Algunos datos pueden estar vacíos por permisos o por tener varias interfaces. Completad software y ubicación y pulsad Añadir equipo. La importación es un alta, sin actualización automática ni envío desde el script. Evitad duplicar una ficha existente. No compartáis archivos que contengan números de serie o IP reales.
-
-## Copia y restauración en PostgreSQL
-
-Antes de actualizar, usad un cliente PostgreSQL compatible y una conexión autorizada al servidor correcto. Configurad PGHOST, PGPORT, PGUSER y PGDATABASE, con credenciales en un gestor o .pgpass protegido. Usad un directorio privado ajeno al repositorio.
+En Linux o macOS, configura `PGHOST`, `PGPORT`, `PGUSER` y `PGDATABASE` para el servidor correcto y usa `.pgpass` con permisos protegidos o el gestor de credenciales. Para crear y ensayar la copia:
 
 ```bash
 bash scripts/copia.sh /ruta/privada
 bash scripts/restaurar.sh /ruta/privada/inventario-XXXXXXXX.dump ensayo_asir
 ```
 
-Sustituid la ruta por la que imprime el primer comando. Conservad el fichero .sha256 junto al volcado en su ruta original. El segundo comando exige permisos de creación y un nombre nuevo con prefijo ensayo_. Se detiene si ya existe. Comprobad los recuentos, las fichas y los eventos antes de usar la copia. Las sesiones no se restauran. Proteged el volcado porque contiene las cuentas y sus hashes. Guardad una segunda copia cifrada fuera del equipo.
+La ruta real del dump la imprime el primer comando y el archivo `.sha256` debe permanecer junto a él. El segundo comando valida el checksum, exige una base nueva con prefijo `ensayo_` y no sobrescribe bases existentes. Comprueba los recuentos, usuarios, activos, historial, permisos y operaciones antes de aceptar la recuperación. Las sesiones no se restauran. Protege y cifra el dump porque contiene datos y hashes de contraseñas.
 
-Producción pendiente de verificación. Para la defensa, usad PostgreSQL local. El CSV de inventario solo incluye fichas. Para recuperar todas las tablas y sus relaciones, necesitáis una copia completa de la base.
+En Windows, instala las herramientas cliente de PostgreSQL y ejecuta estos scripts desde WSL o Git Bash; no se ha documentado ni probado aquí una variante PowerShell. Consulta [README](../README.md#copias-de-seguridad-y-restauracion) para detalles del formato y [prueba de recuperación](../README.md#pruebas).
 
-## Comprobaciones
+## Suite de pruebas
 
-Ejecutad `npm ci`, `npm run test:cliente`, `npm run test:servidor` y `npm run test:e2e` según el README. Las pruebas cubren la separación entre cuentas, la verificación, el informe, el archivo, la importación, las fórmulas CSV, el bloqueo de origen ajeno y el límite de intentos. El inventario sigue siendo individual. El registro es público y la demo no debe usarse con datos de producción.
+GitHub Actions ejecuta 81 pruebas: 10 de cliente, 33 de servidor, 7 de integración y 31 Playwright. La comprobación local completa suma 82 al incluir la prueba de copia/restauración PostgreSQL, que requiere `pg_dump`, `pg_restore`, `createdb`, `psql` y `sha256sum`. Consulta el run del commit concreto antes de presentar resultados.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:cliente
+npm run test:servidor
+npm run test:integracion
+npm run test:e2e
+npm run test:recuperacion
+```
+
+Las pruebas E2E usan Chromium, el puerto `3001` y una base de pruebas separada. No las apuntes a la base de demo ni a producción.
+
+## Operación en Render
+
+El Blueprint configura despliegue automático desde `main` y PostgreSQL gratuito. No está verificado en producción y no debe activarse sin autorización. **La base de datos gratuita de Render caduca a los 30 días.** Mantén backups verificados fuera del proveedor; cuando la base caduque, crea una nueva, actualiza `DATABASE_URL`, aplica migraciones y restaura un dump previo. Sin copia externa, los datos de la instancia caducada no se recuperan por recrear el servicio. El procedimiento, restricciones y estado se explican en el [README](../README.md#render-y-ciclo-de-vida-de-postgresql).

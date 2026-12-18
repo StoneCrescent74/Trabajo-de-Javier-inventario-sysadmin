@@ -1,57 +1,60 @@
 # Defensa de Inventario SysAdmin
 
-**Caso práctico.** Antes de instalar un entorno de virtualización, queremos localizar los PC con 8 GB, comparar dos aulas y justificar qué equipos recibieron memoria. Usad una cuenta de demostración. El [mapa de archivos y rutas](tecnica.md) complementa este guion.
+## Guion funcional de cinco minutos
 
-## 1. Infraestructura y acceso
+Preparación: inicia la base local recién creada siguiendo [DEMOSTRACION.md](DEMOSTRACION.md), abre `http://127.0.0.1:3009/login` y ten a mano la contraseña que imprimió `npm run demo:seed`. La demo es sintética; no uses cuentas ni datos reales. El recorrido recomendado para la defensa del **12 de enero** está diseñado para no modificar datos antes de mostrar el comparador.
 
-- `compose.yaml` configura PostgreSQL y su volumen. `.env.example` indica los valores que espera `src/config.js`. El secreto firma la cookie. Guardad los valores reales en el entorno. `.gitignore` evita incorporar secretos y resultados locales. `package.json` define comandos y dependencias y el archivo de bloqueo fija las versiones para npm ci.
-- Desde `public/index.html` se llega a registro o login. Los formularios HTML envían POST. `public/forms.js` traduce parámetros de la URL a mensajes. El servidor decide si concede acceso.
-- En `src/server.js`, el registro calcula el hash con bcrypt e inserta correo y hash en usuarios. UNIQUE evita duplicados. El login busca id y hash por correo, compara la contraseña y regenera la sesión. connect-pg-simple guarda la sesión en PostgreSQL. Al cerrar sesión se destruye y se limpia la cookie.
-- `requireAuthentication` comprueba la sesión antes de servir `src/views/inventario.html` o consultar la API. La vista está fuera de public para impedir que el servidor estático la entregue directamente.
+### 0:00–0:40 | Organización y roles
 
-**¿Qué pasa si cambio el ID en la URL?** La sesión identifica al propietario. UPDATE y archivo exigen coincidencia de id y usuario_id. Si ninguna fila coincide devuelven 404. La consulta del historial comprueba el propietario mediante JOIN y devuelve una lista vacía si no coincide.
+1. Entra como `admin@demo.example.test`. Muestra en el dashboard el inventario de 60 equipos y la organización de demostración.
+2. Explica que Administrador gestiona usuarios, organización, ubicaciones, archivo y operaciones; Técnico mantiene fichas, traslados e intervenciones; Lector consulta y exporta.
+3. Cierra sesión y repite el acceso con `tecnico@demo.example.test` y `lector@demo.example.test`. Muestra que la interfaz cambia y que el servidor vuelve a validar cada permiso; las peticiones sin permiso responden `403`.
 
-## 2. Modelo y escritura
+### 0:40–1:30 | Aulas y planos
 
-- `initializeDatabase` en `src/db-init.js` prueba la conexión con SELECT 1, crea las tablas si faltan e indexa la caducidad de sesiones y el propietario de activos. Ejecuta `ampliacion.sql` como un bloque. ALTER amplía los tipos y añade columnas. Se sustituyen la restricción de tipo y el disparador sin vaciar tablas. Los equipos antiguos quedan con detalles desconocidos.
-- `validateAsset` comprueba IP con isIP, tipos, estados y campos obligatorios. `validateDetails` limita longitudes, comprueba RAM, acepta ubicaciones parciales y separa cada línea por la barra vertical. Ordenar las instalaciones evita diferencias por el orden de entrada.
-- POST toma usuario_id de la sesión. INSERT recibe los cinco datos originales y después los campos en el orden de extraFields. Los marcadores $1, $2 y siguientes separan datos de SQL. NULLIF convierte cadenas vacías en NULL y el cast convierte la RAM en entero. RETURNING devuelve la ficha sin otra consulta.
-- PUT comprueba el identificador con parseAssetId. UPDATE modifica la fila existente. En cada CASE, un parámetro omitido conserva el valor y una cadena vacía lo limpia. Si añadís un campo, revisad el orden de extraFields y de los parámetros en ambas consultas.
-- `registrar_cambio` se ejecuta tras insertar o actualizar. OLD y NEW son las filas anterior y nueva. IS DISTINCT FROM detecta cambios incluso con NULL. El disparador inserta ambas instantáneas en historial dentro de la misma transacción. Si falla el registro, también falla la escritura. DELETE ejecuta UPDATE archivado=true y devuelve 204. El historial sigue accesible por API con el ID propio.
+1. Vuelve a Administrador y abre **Ubicaciones**. Hay tres aulas, cada una con un plano de 4 × 5 y veinte puestos.
+2. Señala la ocupación y explica que el puesto pertenece a la ubicación y que PostgreSQL evita asignaciones duplicadas. El historial conserva autor y traslados.
 
-**¿Por qué no usar la IP o la serie como clave?** DHCP puede cambiar la IP y una máquina virtual puede carecer de serie. El ID permanece estable al trasladar o ampliar. La serie se puede buscar y no se exige que sea única.
+### 1:30–2:30 | Comparador ASIR
 
-## 3. Interfaz y análisis
+1. Abre **Preparación → Comparar aulas** y carga **Caso ASIR**.
+2. Presenta el resultado: aula 101, **20/20** puestos compatibles; aula 102, **12/20** (ocho requieren ampliación); aula 103, **10/20** (diez están pendientes de datos o verificación).
+3. Aclara que el resultado se calcula con requisitos y fichas registradas. El equipo no se inspecciona automáticamente y una verificación caducada puede cambiar el informe.
 
-- `public/inventario.js` carga JSON con loadAssets. El SELECT limita por usuario, excluye archivados, admite estado opcional y ordena por id descendente. host extrae la dirección de INET sin prefijo. fillLocations recoge destinos ocupados sin repetirlos. Elegir uno copia sus tres valores al formulario.
-- Al editar, el manejador de la tabla busca la ficha actual por ID y rellena los controles. FormData se convierte a JSON y editingAssetId decide entre POST y PUT. resetAssetForm vuelve al alta. setFormMessage muestra errores. Tras guardar se vuelve a consultar el servidor.
-- refresh recoge criterios y llama a filterAssets en `public/asset-filters.js`. matches busca fragmentos sin distinguir mayúsculas. roomName forma la ruta y hardware reúne los componentes. Los filtros se combinan con AND. Buscar 8 es una coincidencia textual, no una comparación numérica.
-- renderAssets limpia la tabla y crea filas con appendCell y createActionButton. textContent muestra los valores como texto. `public/styles.css` adapta la cuadrícula a pantallas estrechas.
-- groupRooms usa un Map por destino y otro por configuración. Cada barra representa la fracción de equipos visibles en ese espacio. El perfil sigue el orden marca, modelo, CPU, RAM, GPU, discos, SO y software. Un guion indica dato desconocido. Serie, nombre e IP identificarían individuos y por eso se excluyen.
-- showHistory pide los eventos. El JOIN enlaza activo_id con activos.id y ORDER BY h.id DESC presenta primero la última entrada. El índice compuesto facilita esa lectura. describeChange compara campos y presenta fecha y valores de origen y destino.
+### 2:30–3:20 | Presupuesto
 
-**¿Cómo detectar un aula heterogénea?** Quitad los filtros y abrid la distribución. Dos perfiles en una sala indican diferencias en los datos registrados. Revisad los valores desconocidos antes de decidir una compra.
+1. En aula 102 introduce 25 € por ampliación de RAM y 70 € por disco.
+2. Muestra el total orientativo de **480 €**: ocho ampliaciones × 25 € y cuatro discos × 70 €.
+3. Explica que es una estimación por categorías con precios introducidos; no valida compatibilidad física, no representa una factura y no ajusta automáticamente el IVA. Descarga el CSV del presupuesto si hay tiempo.
 
-## 4. Exportación, pruebas y demostración
+### 3:20–4:20 | Mantenimiento y licencias
 
-El botón pide el inventario propio completo sin archivados. El SELECT conserva el alias ip. escapeFormulaAfterWhitespace protege prefijos de fórmula tras espacios y escape_formulas cubre prefijos directos. csv-stringify entrecomilla celdas con comas o saltos de línea. El navegador verifica el tipo de respuesta, crea un enlace temporal al Blob y libera su URL. Importad el CSV como UTF-8 con separador coma.
+1. Abre **Operaciones → Mantenimiento** y muestra los estados, prioridades e historial de una intervención ficticia.
+2. Consulta licencias y asignaciones, y después garantías/certificados con sus vencimientos. Las licencias y certificados son registros administrativos; no almacenan claves privadas ni realizan comprobaciones externas.
+3. Indica que una intervención fuera de servicio puede poner un activo en mantenimiento y que el historial guarda autor y acción.
 
-1. Registrad PC01 y PC02 en Norte / 0 / 101 con 8 GB. Usad el selector para reutilizar la sala. Añadid PC03 con 16 GB en Norte / 0 / 102. Indicad Firefox | 128 en los tres.
-2. Comparad los recuentos y filtrad por Linux y 8 GB. Quitad los filtros. Editad PC01, elegid 102 y cambiad la RAM a 16.
-3. Mostrad el historial de PC01 y verificad los dos cambios. Descargad el CSV y localizad su ID. La distribución debería mostrar un equipo en 101 y dos en 102.
-4. Ejecutad `npm run test:cliente`, `npm run test:servidor` y `npm run test:e2e`. Las pruebas unitarias de tests/unit ejercitan filtros, agrupación y validación. En tests/e2e/inventario.spec.js los ayudantes crean cuentas únicas, inician sesión y dan de alta equipos. Playwright prueba persistencia, permisos, CSV, traslado, historial y reutilización de salas.
-5. `src/test-db-init.js` usa getDatabaseUrls para verificar destino y credenciales. createTestDatabase consulta pg_database y crea inventario_test solo si falta. main aplica el mismo esquema. `playwright.config.js` inicia Express en el puerto 3001 con esa base y Chromium.
+### 4:20–5:00 | Exportación y cierre
 
-**¿Qué limitaciones defenderíais?** La captura es manual. Las ubicaciones se deducen de las fichas y no aparecen salas vacías. Un error ortográfico puede dividir un aula. El software es texto estructurado. Para gestionar licencias o renombrar aulas en bloque convendría separar ubicaciones, programas e instalaciones mediante claves externas. Para muchos miles de equipos trasladaríamos filtros y paginación al servidor. Las instantáneas ocupan espacio y un administrador de base de datos puede modificarlas. Dos ediciones simultáneas pueden sobrescribirse aunque ambas queden registradas.
+1. Abre **Informes** o **Equipos** y descarga el CSV de inventario. La demo genera 60 filas de activos.
+2. Cierra con el aislamiento por organización, los tres niveles RBAC, migraciones PostgreSQL y el historial auditable. Menciona las pruebas: 81 en GitHub Actions y 82 en la ejecución local que incluye recuperación.
 
-## Demostración adicional del asistente
+## Explicación técnica para preguntas
 
-En el panel Asistente, preguntad «resumen» y luego «menos de 16 GB». Descargad el inventario, abrid el CSV desde el panel y buscad «buscar Firefox». Mostrad el nombre de la fuente y pulsad el botón para borrar la conversación. La consulta siguiente volverá a usar el inventario completo.
+- **Aislamiento:** la organización se deriva de la membresía asociada a la sesión. Las consultas filtran por organización y las escrituras vuelven a revisar rol dentro de una transacción serializada.
+- **Datos y trazabilidad:** `activos` tiene identidad estable y versión; triggers PostgreSQL escriben instantáneas JSONB en `historial`. Intervenciones, licencias, asignaciones y certificados tienen auditoría operativa.
+- **Puestos:** ubicaciones normalizadas guardan dimensiones y número inicial. Restricciones, claves compuestas y triggers validan puesto, organización y anfitrión. Las máquinas virtuales no ocupan puestos físicos.
+- **Unicidad:** código de inventario tiene índice único parcial normalizado por organización. Nombre, IP y series fiables se validan en la aplicación bajo bloqueo; no se imponen como claves SQL y se conservan duplicados históricos.
+- **Importación:** JSON aplica campos técnicos seleccionados tras revisión firmada y control de versión; CSV masivo valida y confirma altas nuevas sin actualizar fichas existentes.
+- **Exportación:** los informes se construyen en servidor sobre datos vigentes y respetan permisos. CSV tiene protección de fórmulas; JSON y Markdown contienen campos de informe.
+- **Recuperación:** `scripts/copia.sh` genera dump custom y checksum; `scripts/restaurar.sh` restaura solo en una base nueva `ensayo_*`. Se excluyen filas de sesión. El CSV no sustituye al backup.
 
-En `public/asistente.js`, onchange lee el archivo con File.text y Papa Parse separa filas y columnas respetando comillas y saltos de línea. Express sirve la biblioteca desde una ruta fija. El archivo queda en memoria en el navegador. El formulario llama a answer, que reconoce patrones y filtra las filas. message presenta texto sin interpretar HTML. resetChat borra el diálogo y descarta el archivo.
+## Preguntas que conviene responder con límites claros
 
-**¿Cómo evita inventar resultados?** Aplica reglas explícitas. El umbral de RAM solo cuenta valores positivos conocidos. Una consulta no reconocida devuelve ejemplos. Admite una consulta simple cada vez, sin combinar condiciones ni recordar preguntas anteriores. El CSV es de consulta y nunca escribe en PostgreSQL.
+- ¿Es un despliegue de producción? No: existe un Blueprint Render, pero el entorno real no se ha verificado.
+- ¿Render gratuito es permanente? No: la base PostgreSQL gratuita caduca a los 30 días. Hace falta un backup externo verificado y una restauración ensayada.
+- ¿El presupuesto incluye IVA? No. Se presenta la suma de precios introducidos sin ajustar automáticamente el IVA.
+- ¿El comparador prueba cada equipo? No. Usa mediciones y verificaciones registradas; no ejecuta pruebas de hardware ni detecta dispositivos.
+- ¿El CSV recupera la aplicación? No. Para relaciones, historial y auditoría se requiere backup PostgreSQL.
+- ¿La IA genera decisiones? Copilot asistió en iteraciones de implementación y revisión; el sistema de consulta local funciona con reglas explícitas. Las decisiones del producto y la aceptación de cambios se verificaron con código y pruebas.
 
-## Prueba de ubicación geográfica
-
-Escribid E, seleccionad España, Andalucía y Sevilla. Guardad la ficha, reutilizad la ubicación y cambiad el país a Portugal. Explicad por qué se limpian la región y localidad anteriores. Las sugerencias proceden de una copia local de GeoNames. El servidor entrega la lista por país y el navegador filtra las localidades, sin compartir las pulsaciones con un proveedor externo. Véase [funciones y rutas](tecnica.md#autocompletado-geográfico).
+Consulta la [guía técnica](tecnica.md) para el modelo, la matriz RBAC, los endpoints y el historial de refactorizaciones; y la [guía de entrega](entrega.md) para repetir la demo y la recuperación.

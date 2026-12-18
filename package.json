@@ -13,7 +13,8 @@
     "test:servidor": "vitest run tests/unit/servidor.test.js",
     "test:e2e": "npm run db:test:init && playwright test",
     "test:integracion": "node --test tests/integration/fase1.test.js",
-    "test:recuperacion": "node --test tests/integration/recuperacion.test.js"
+    "test:recuperacion": "node --test tests/integration/recuperacion.test.js",
+    "demo:seed": "node scripts/seed-demo.js"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",

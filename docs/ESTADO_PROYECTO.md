@@ -423,3 +423,13 @@ Se trabajó sobre fase-8-auditoria a partir de 6e2eedb. El informe consolidado e
 - Evidencias: ../../outputs/fase-8-4. Se conserva el historial y se prepara el bundle completo.
 
 Fase 8 cerrada. La Fase 9 requiere autorización expresa. Main y Render permanecen sin cambios.
+
+## Subfase 9.1 — datos opcionales de demostración
+
+Rama fase-9-documentacion desde 5166b9f. El comando npm run demo:seed ejecuta scripts/seed-demo.js con DEMO_DATABASE_URL explícita. Solo crea una base nueva inventario_demo o inventario_demo_<sufijo> en PostgreSQL local fuera de producción. Aplica las migraciones existentes, utiliza una transacción para los datos y conserva las restricciones, relaciones y disparadores de historial. Rechaza una segunda ejecución sobre la misma base.
+
+Se generaron tres aulas con planos de 4×5, 60 activos Windows/Linux, configuraciones variadas, dos equipos en mantenimiento, diez pendientes de revisión, licencias con asignaciones, garantías, certificados e intervenciones. Las cuentas ficticias comparten una contraseña de ensayo generada o definida mediante DEMO_PASSWORD.
+
+Comprobaciones específicas con PostgreSQL 16 y Chromium en inventario_demo_91b: tres roles autenticados, dashboard con 60 equipos, 58 activos, 2 en mantenimiento y 10 pendientes. El comparador ASIR devuelve 20, 12 y 10 puestos compatibles (0, 0 y 10 pendientes). El presupuesto de ampliaciones con 25 € por RAM y 70 € por disco asciende a 480 €, con CSV correcto. El CSV de inventario tiene 60 filas. La primera ejecución falló por una suma de fecha sin tipo explícito, corregida y repetida en una base nueva. La base anterior se conserva. No se repitió la suite de auditoría por petición del usuario. La última regresión completa sigue siendo la de 82 pruebas aprobadas de la subfase 8.4.
+
+Guía de inicio y comandos de publicación futura en docs/DEMOSTRACION.md. La subfase 9.1 queda cerrada.

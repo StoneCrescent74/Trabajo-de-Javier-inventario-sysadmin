@@ -404,12 +404,16 @@ test('cambia las tres selecciones sin borrar y conserva el borrador', async ({pa
 test('la burbuja conserva la conversación y se cierra con Escape en móvil', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await registerAndLogin(page, uniqueEmail('burbuja'));
+  await expect(page.locator('#startup')).toBeHidden();
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(page.locator('#dashboard')).not.toHaveText('Cargando indicadores…');
   await page.locator('#launcher').click();
   await page.locator('#quick button').first().click();
   await expect(page.locator('#messages')).toContainText('Resumen');
   await page.keyboard.press('Escape');
   await expect(page.locator('#bot')).toBeHidden();
   await page.locator('#launcher').click();
+  await expect(page.locator('#bot')).toBeVisible();
   await expect(page.locator('#messages')).toContainText('Resumen');
   const box=await page.locator('#bot').boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);

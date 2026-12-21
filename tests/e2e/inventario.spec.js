@@ -446,7 +446,7 @@ test('configura un aula, previsualiza un traslado y conserva el puesto al recarg
   await expect(editor.getByLabel('País')).toHaveAttribute('list', 'paises');
   await expect(editor.getByLabel('Región')).toHaveAttribute('list', 'regiones');
   await expect(editor.getByLabel('Localidad')).toHaveAttribute('list', 'localidades');
-  await expect(page.locator('#paises option').first()).toHaveValue('España');
+  await expect(page.locator('#paises option').first()).toHaveAttribute('value', 'España');
   await editor.getByLabel('País').fill('España');
   await expect(page.locator('#regiones option[value="Andalucía"]')).toHaveCount(1);
   await editor.getByLabel('Región').fill('Andalucía');

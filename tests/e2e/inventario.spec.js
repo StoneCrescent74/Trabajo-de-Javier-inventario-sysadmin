@@ -450,6 +450,7 @@ test('configura un aula, previsualiza un traslado y conserva el puesto al recarg
   await editor.getByLabel('País').fill('España');
   await expect(page.locator('#regiones option[value="Andalucía"]')).toHaveCount(1);
   await editor.getByLabel('Región').fill('Andalucía');
+  await editor.getByLabel('Localidad').fill('Cór');
   await expect(page.locator('#localidades option[value="Córdoba"]')).toHaveCount(1);
   await editor.getByLabel('País').fill('');
   await editor.getByLabel('Aula o sala').fill('201');
